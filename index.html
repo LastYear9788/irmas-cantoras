@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Irmãs Cantoras</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
-  <link rel="stylesheet" href="css/glass.css?v=24">
+  <link rel="stylesheet" href="css/glass.css?v=25">
   <script src="js/peerjs.min.js?v=1.5.4"></script>
   <script>
     // (navegador com cookies/armazenamento bloqueado: localStorage dá erro, então tudo vai dentro de try)
@@ -19,7 +19,7 @@
         document.documentElement.classList.add('lite');
     } catch (e) { /* ok */ }
   </script>
-  <script type="module" src="js/app.js?v=24"></script>
+  <script type="module" src="js/app.js?v=25"></script>
   <script type="module" src="js/theme.js?v=23"></script>
 </head>
 <body>
@@ -40,7 +40,7 @@
       <div class="card glass hero liquid">
         <div class="logo">🎤</div>
         <h1 class="title">Irmãs Cantoras</h1>
-        <p id="home-sub" class="subtitle">Duelo de karaokê. Quem canta melhor?</p>
+        <p id="home-sub" class="subtitle">Karaokê com as amigas. Quem canta melhor?</p>
 
         <label class="field">
           <span>1. Qual o seu nome?</span>
@@ -52,7 +52,7 @@
           <span class="step">2. O que você quer fazer?</span>
           <button id="btn-create" class="choice glass">
             <span class="choice-icon">✨</span>
-            <span><b>Criar uma sala</b><small>Eu escolho a música e chamo minha amiga</small></span>
+            <span><b>Criar uma sala</b><small>Eu escolho a música e chamo minhas amigas</small></span>
           </button>
           <button id="btn-show-join" class="choice glass">
             <span class="choice-icon">🚪</span>
@@ -95,7 +95,7 @@
             </div>
             <button id="btn-invite" class="btn btn-small">Copiar código</button>
           </div>
-          <div class="label">Jogadoras</div>
+          <div class="label">Jogadoras <span id="player-count" class="label-soft"></span></div>
           <ul id="player-list" class="player-list"></ul>
           <p id="wait-hint" class="hint"></p>
 

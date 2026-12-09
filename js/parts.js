@@ -43,9 +43,11 @@ export function assignParts(lines, mode, playerCount) {
   // 2) refrão = bloco de linhas repetidas -> todas juntas
   const isChorus = blocks.map((b) => rep[b[0]]);
 
-  // se quase tudo virou refrão, ignora essa regra (senão ninguém canta sozinha)
+  // se quase tudo virou refrão, ignora essa regra (senão ninguém canta sozinha):
+  // precisa de pelo menos 4 pedaços de solo e de um pra cada jogadora
+  // (antes era "2 por jogadora": com 3 ou 4 amigas o refrão quase nunca ficava de todas)
   const solo = isChorus.filter((c) => !c).length;
-  const useChorus = solo >= playerCount * 2;
+  const useChorus = solo >= Math.max(4, playerCount);
 
   // 3) cada bloco de solo vai pra quem cantou MENOS linhas até agora (empate: a próxima da vez)
   const who = new Array(lines.length);

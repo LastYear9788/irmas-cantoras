@@ -1,6 +1,6 @@
 // Conexão entre os PCs usando PeerJS (WebRTC direto, servidor público grátis só pra "apresentar" os PCs).
 // Topologia estrela: a dona da sala (host) recebe tudo e repassa pra todas.
-// Funciona com qualquer número de jogadoras.
+// Funciona com qualquer número de jogadoras (o limite da sala é MAX_PLAYERS, lá embaixo).
 
 const PREFIX = 'irmascantoras-v1-';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sem I e O pra não confundir
@@ -191,7 +191,8 @@ function pushPlayers() {
   emit('players', pub);
 }
 
-const ROOM_LIMIT = 10;   // proteção contra alguém lotar a sala com conexões falsas
+/** quantas pessoas cabem numa sala (contando a dona). Pra deixar entrar 4, é só trocar aqui. */
+export const MAX_PLAYERS = 3;
 
 function findPeerByToken(token) {
   if (!token) return null;
@@ -207,7 +208,7 @@ function onGuestConnection(c) {
         if (net.players.some((p) => p.id === c.peer)) break;          // "oi" repetido: ignora
         const token = String(msg.token || '').slice(0, 40);
         const oldId = findPeerByToken(token);
-        if (net.players.length >= ROOM_LIMIT && !oldId) {
+        if (net.players.length >= MAX_PLAYERS && !oldId) {
           safeSend(c, { type: 'full' });
           setTimeout(() => { try { c.close(); } catch (e) { /* ok */ } }, 500);
           break;

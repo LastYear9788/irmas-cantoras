@@ -1,8 +1,8 @@
 // Irmãs Cantoras — fluxo do app (telas, lobby, jogo, resultado)
-import { net } from './net.js?v=23';
+import { net, MAX_PLAYERS } from './net.js?v=25';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
-import { assignParts, ALL } from './parts.js?v=23';
+import { assignParts, ALL } from './parts.js?v=25';
 import { mic } from './mic.js?v=23';
 import { Scorer } from './score.js?v=23';
 import { cam } from './cam.js?v=23';
@@ -73,7 +73,7 @@ function homeMode(mode) {
   $('home-join').classList.toggle('hidden', mode !== 'join');
   $('home-invite').classList.toggle('hidden', mode !== 'invite');
   $('home-msg').textContent = '';
-  $('home-sub').innerHTML = mode !== 'invite' ? 'Duelo de karaokê. Quem canta melhor?'
+  $('home-sub').innerHTML = mode !== 'invite' ? `Karaokê com até ${MAX_PLAYERS} amigas. Quem canta melhor?`
     : isRejoin ? `Você estava na sala <span class="invite-code">${inviteCode}</span>. Quer voltar?`
       : `Você foi convidada pra sala <span class="invite-code">${inviteCode}</span> 🎉`;
   $('btn-invite-join').textContent = isRejoin ? 'Voltar pra sala' : 'Entrar na sala';
@@ -170,7 +170,7 @@ function enterLobby() {
 
 $('btn-invite').onclick = async () => {
   // só o código: a amiga abre o site, clica em "Entrar na sala de uma amiga" e cola
-  try { await navigator.clipboard.writeText(net.code); toast(`Código ${net.code} copiado! Manda pra sua amiga 💌`); }
+  try { await navigator.clipboard.writeText(net.code); toast(`Código ${net.code} copiado! Manda pras suas amigas 💌`); }
   catch { toast('Código da sala: ' + net.code); }
 };
 
@@ -184,9 +184,11 @@ function renderLobby() {
       <span class="status ${p.ready ? 'ok' : ''}">${p.ready ? 'Pronta ✓' : 'Esperando…'}</span>
     </li>`).join('');
 
-  $('wait-hint').textContent = net.players.length < 2
-    ? (net.isHost ? 'Esperando sua amiga entrar… Clica em "Copiar código" e manda pra ela.' : '')
-    : '';
+  const n = net.players.length, free = MAX_PLAYERS - n;
+  $('player-count').textContent = `${n}/${MAX_PLAYERS}`;
+  $('wait-hint').textContent = n < 2
+    ? (net.isHost ? 'Esperando suas amigas entrarem… Clica em "Copiar código" e manda pra elas.' : '')
+    : free > 0 ? `Ainda cabe${free > 1 ? 'm' : ''} mais ${free} na sala.` : 'Sala cheia! 🎉';
 
   const allReady = net.players.every((p) => p.ready);
   const hasSong = !!(state.song && state.song.lines);
@@ -1872,12 +1874,15 @@ function renderResults() {
     $('result-title').textContent = top.id === net.myId ? 'Você venceu!' : `${top.name} venceu!`;
   }
 
+  // 3 ou mais: 🥇🥈🥉 (empate divide o lugar)
+  const PLACES = ['🥇', '🥈', '🥉'];
+  const place = (x) => (complete && done.length >= 3 && top.r.total > 0 ? PLACES[done.filter((o) => o.r.total > x.r.total).length] || '' : '');
   const bar = (label, v) => `<span>${label}</span><div class="bar"><div style="width:${v}%"></div></div><span>${v}%</span>`;
   $('result-list').innerHTML = done.map((x, pos) => `
     <div class="result-item ${complete && pos === 0 && !tie && rows.length > 1 && x.r.total > 0 ? 'winner' : ''}" style="--c:${colorOf(x.i)}; animation-delay:${pos * 0.12}s">
       <div class="result-top">
         <span class="dot" style="color:${colorOf(x.i)}"></span>
-        <span class="pname">${esc(x.name)}${x.id === net.myId ? ' <span class="hint">(você)</span>' : ''}</span>
+        <span class="pname">${place(x) ? `<span class="place">${place(x)}</span> ` : ''}${esc(x.name)}${x.id === net.myId ? ' <span class="hint">(você)</span>' : ''}</span>
         <span class="ptotal">${x.r.total.toLocaleString('pt-BR')}</span>
       </div>
       <div class="result-phrase">${phraseFor(x.r.total)}${x.r.perfect ? ` · ✨ ${x.r.perfect} ${x.r.perfect === 1 ? 'linha perfeita' : 'linhas perfeitas'}` : ''}</div>

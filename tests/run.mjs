@@ -414,6 +414,25 @@ test('toda linha tem dona e as duas cantam parecido', () => {
   const a = who.filter((w) => w === 0).length, b = who.filter((w) => w === 1).length;
   assert(Math.abs(a - b) <= 4, `${a} x ${b}`);
 });
+test('3 e 4 jogadoras: todas cantam, parecido, e o refrão continua de todas', () => {
+  // música comum: 2 estrofes de 8 linhas, refrão de 4 (3x) e uma ponte
+  const song = []; let t = 0;
+  const add = (text) => { song.push({ t, end: t + 2.5, text }); t += 3; };
+  for (let s = 0; s < 2; s++) {
+    for (let i = 0; i < 8; i++) add(`verso ${s} linha ${i}`);
+    t += 4; for (let i = 0; i < 4; i++) add(`refrao linha ${i}`); t += 4;
+  }
+  for (let i = 0; i < 4; i++) add(`ponte linha ${i}`);
+  t += 4; for (let i = 0; i < 4; i++) add(`refrao linha ${i}`);
+  for (const n of [3, 4]) {
+    const who = assignParts(song, 'turns', n);
+    const sung = Array.from({ length: n }, (_, p) => who.filter((w) => w === p).length);
+    assert(who.every((w) => w === ALL || (w >= 0 && w < n)), `${n}: linha sem dona`);
+    assert(sung.every((c) => c > 0), `${n}: alguém ficou sem cantar ${JSON.stringify(sung)}`);
+    assert(Math.max(...sung) - Math.min(...sung) <= 4, `${n}: desequilibrado ${JSON.stringify(sung)}`);
+    song.forEach((ln, i) => { if (ln.text.startsWith('refrao')) assert(who[i] === ALL, `${n}: refrão não ficou de todas`); });
+  }
+});
 test('modo juntas e sozinha: tudo de todas', () => {
   assert(assignParts(lines, 'together', 3).every((w) => w === ALL), 'juntas');
   assert(assignParts(lines, 'turns', 1).every((w) => w === ALL), 'sozinha');
