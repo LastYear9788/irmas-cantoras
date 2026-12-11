@@ -38,7 +38,7 @@ A dona da sala pode marcar **Duelo de poderes** com pelo menos duas cantoras. Es
 - 🐿️ Esquilo afina a voz no retorno de **Me ouvir** e altera a apresentação da letra. Use fones. A gravação e a análise da voz continuam com o som original.
 - 🛡️ Escudo bloqueia o próximo ataque. 🪞 Espelho devolve o ataque uma vez. Cada defesa vale por até 8 segundos e substitui a anterior.
 
-As bonequinhas dançam nas linhas repetidas, desmaiam depois de dois “Ops” seguidos e comemoram a vitória. Nas pausas de pelo menos 5 segundos entre o fim de uma linha e o início da próxima, clique na pose pedida. Cada acerto vale uma medalha na disputa de poses, separada da nota. Cada participante pode ativar o som da plateia no lobby.
+As bonequinhas dançam nas linhas repetidas, desmaiam depois de dois “Ops” seguidos e comemoram a vitória. Cada participante pode ativar o som da plateia no lobby.
 
 Em **Montar minha bonequinha → Loja e show**, escolha o microfone e a comemoração. Cada rodada com nota positiva rende 5 moedas mais uma por mil pontos. O saldo e as compras ficam neste navegador. Equipamentos comprados ficam no provador. Quem cria a sala escolhe um dos seus palcos para todas.
 

@@ -15,7 +15,6 @@ const descriptions = {
   mirror: 'Devolve o ataque para quem lançou.'
 };
 const defense = key => key === 'shield' || key === 'mirror';
-export const poses = { star: '⭐ Estrela', diva: '💃 Diva', arms: '🙌 Braços' };
 export const venues = { classic: '🎤 Estúdio', bar: '🍹 Bar de esquina', arena: '🏟️ Estádio', bath: '🛁 Banheiro', wedding: '💐 Casamento' };
 export const stock = [
   ['outfit','disco','🪩 Disco',15], ['outfit','gala','👗 Gala',25],
@@ -24,7 +23,7 @@ export const stock = [
   ...Object.entries(venues).slice(1).map(([id,label],i) => ['venue',id,label,[15,40,10,30][i]])
 ];
 export const charges = (p, score) => 2 + Math.floor((score || 0)/800) - p.used;
-export const newPlayer = () => ({ used:0, ready:0, guard:'', until:0, safe:0, hits:0 });
+export const newPlayer = () => ({ used:0, ready:0, guard:'', until:0, safe:0 });
 export function resolve(players, a, b, key, now, score) {
   const p = players[a];
   if (!p || typeof key!=='string' || !Object.hasOwn(powers,key) || p.ready > now || charges(p,score)<1) return;
@@ -138,40 +137,12 @@ export function showController(net,state,mic,toast) {
       timer=setTimeout(clearEffect,3500);
     }
   });
-  net.on('pose',msg=>{
-    const g=game(msg);
-    if (!net.isHost || !g?.started || typeof msg.pose!=='string' || !Object.hasOwn(poses,msg.pose) || !Number.isInteger(msg.gap)) return;
-    const i=g.players.findIndex(x=>x.id===msg.from);
-    const p=g.party[i], gap=g.gaps.get(msg.gap);
-    if (!p || !gap || p.lastGap>=msg.gap) return;
-    const t=(net.hostNow()-g.at)/1000;
-    if (t<gap.start-2 || t>gap.end+2) return;
-    net.broadcast({type:'poseResult',round:g.round,i,pose:msg.pose,gap:msg.gap});
-  });
-  net.on('poseResult',msg=>{
-    const g=game(msg);
-    if (!g) return;
-    const i=msg.i, p=g.party[i], gap=g.gaps.get(msg.gap);
-    if (!p || !gap || p.lastGap>=msg.gap) return;
-    p.lastGap=msg.gap;
-    p.pose=msg.pose;
-    const hit=msg.pose===gap.goal;
-    if (hit) p.hits++;
-    crowd(g.players[i].name+' • '+poses[msg.pose]+(hit?' +1 🏅':' • Quase!'));
-    if (i===g.myIndex) $('poses').querySelectorAll('button').forEach(b=>b.disabled=true);
-  });
   function start(g,msg) {
     g.duel=!!msg.duel && g.players.length>1;
     g.party=g.players.map(newPlayer);
-    g.gaps=new Map();
-    g.lines.forEach((l,i)=>{
-      const start=i ? g.lines[i-1].end : 0;
-      if (l.t-start>=5) g.gaps.set(i,{start,end:l.t,goal:Object.keys(poses)[(i+g.round)%3]});
-    });
     $('screen-game').dataset.venue=msg.venue || 'classic';
     $('crowd').textContent='';
     delete $('crowd').dataset.kind;
-    $('poses').hidden=true;
     $('powers').hidden=!g.duel || g.myIndex<0;
     $('rival').replaceChildren();
     g.players.forEach((p,i)=>{ if (i!==g.myIndex) $('rival').add(new Option(p.name,i)); });
@@ -201,24 +172,9 @@ export function showController(net,state,mic,toast) {
     }
     $('encore').hidden=true;
   }
-  function tick(g,k,active) {
+  function tick(g) {
     const me=g.party[g.myIndex];
     if (!me) return;
-    const gap=active<0 ? g.gaps.get(k+1) : null;
-    if (g.gap!==gap) {
-      g.gap=gap;
-      $('poses').hidden=!gap;
-      if (gap) {
-        $('poses').textContent='Imite '+poses[gap.goal]+' ';
-        for (const [pose,label] of Object.entries(poses)) {
-          const b=document.createElement('button');
-          b.textContent=label;
-          b.disabled=me.lastGap===k+1;
-          b.onclick=()=>net.broadcast({type:'pose',round:g.round,pose,gap:k+1});
-          $('poses').append(b);
-        }
-      }
-    }
     if (!g.duel || performance.now()<g.nextHud) return;
     g.nextHud=performance.now()+200;
     const now=net.hostNow(), n=charges(me,state.live[net.myId]);

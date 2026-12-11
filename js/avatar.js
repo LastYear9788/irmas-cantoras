@@ -639,11 +639,6 @@ export class AvatarStage {
     R.body.rotation.set(0, 0, beat * .13);
     R.body.position.x = beat * .13;
     if (inp.dance) R.arms[0].rotation.z = -1.6 + beat * .8;
-    if (inp.pose) {
-      R.arms[0].rotation.z = inp.pose === 'star' ? -1.5 : -2.65;
-      R.arms[1].rotation.z = inp.pose === 'diva' ? .4 : -R.arms[0].rotation.z;
-      R.body.rotation.z = inp.pose === 'diva' ? -.25 : 0;
-    }
     if (inp.win && !this.reduce) {
       const phase = t*4;
       R.arms[0].rotation.z = -2.6;

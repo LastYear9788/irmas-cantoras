@@ -1,9 +1,9 @@
 // Irmãs Cantoras — fluxo do app (telas, lobby, jogo, resultado)
-import { net, MAX_PLAYERS } from './net.js?v=26';
+import { net, MAX_PLAYERS } from './net.js?v=28';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
-import { MiniStage } from './mini.js?v=26';
-import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=27';
+import { MiniStage } from './mini.js?v=28';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=28';
 import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
 import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
@@ -11,7 +11,7 @@ import { cam } from './cam.js?v=26';
 import { initCalibration, isCalibrationOpen, closeCalibration, renderBadges, stopCalHear } from './calibrate.js?v=26';
 import { createLog, saveLog, lastLog, downloadLog } from './singlog.js?v=23';
 import { trapFocus, releaseFocus } from './a11y.js?v=23';
-import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=26';
+import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=28';
 
 const COLORS = ['#ff5fa2', '#4fb3ff', '#ffd166', '#7cf29a'];
 const ALL_COLOR = '#b388ff';
@@ -1038,7 +1038,7 @@ function gameLoop(round) {
   const lines = g.lines;
   if (active >= 0) setLyrics(active, k, (lt - lines[active].t) / (lines[active].end - lines[active].t));
   else setLyrics(-1, k);
-  concert.tick(g,k,active);
+  concert.tick(g);
   updateBanner(active, k, lt);
   checkEnd(g);   // fim: vídeo acabou, ou 6s depois da última linha
 }
@@ -1202,9 +1202,7 @@ function avatarTick(g, active, lt, m, now) {
     let vol = 0, brow = 0;
     if (pi === g.myIndex) { vol = myVol; brow = myBrow; }
     else { const r = av.remote[pi]; if (r && now - r.at < 700) { vol = r.l / 10; brow = r.b / 10; } }
-    const p = g.party[pi];
-    const pose = g.gap && g.gaps.get(p.lastGap)===g.gap ? p.pose : null;
-    av.stage.setInput(fi, { singing, vol, brow, vowel, onset, pose, dance: g.chorus[active] ? lt : 0 });
+    av.stage.setInput(fi, { singing, vol, brow, vowel, onset, dance: g.chorus[active] ? lt : 0 });
   }
 }
 function avatarReact(g, kind) {
@@ -1919,10 +1917,7 @@ async function encore(g,top) {
   if (g.encoreId===id) return;
   g.encoreId=id;
   $('encore').hidden=false;
-  const hits=g.party.map(p=>p.hits);
-  const best=Math.max(...hits);
-  $('prize').textContent='🪙 +'+(g.earned||0)+' · Saldo '+wallet.coins+
-    (best ? '  🏅 Poses • '+g.players.filter((_,i)=>hits[i]===best).map(p=>p.name).join(' e ')+' ('+best+')':'');
+  $('prize').textContent='🪙 +'+(g.earned||0)+' · Saldo '+wallet.coins;
   const canvas=$('winner');
   canvas.hidden=true;
   const mini=new MiniStage($('mini-winner'));

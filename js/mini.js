@@ -1,6 +1,6 @@
-import { sanitizeAvatar } from './avatar.js?v=26';
+import { sanitizeAvatar } from './avatar.js?v=28';
 
-// Sem WebGL. Só atualiza o SVG ao trocar de look, pose ou linha.
+// Sem WebGL. Só atualiza o SVG ao trocar de look ou linha.
 export class MiniStage {
   constructor(parent) {
     this.parent=parent;
@@ -32,7 +32,7 @@ export class MiniStage {
     const sides=[-1,1].map(s=>`<g transform="translate(50 0) scale(${s} 1)">
       ${c.wings!=='off'?`<path fill="${wing}" d="M12 87Q52 48 45 69Q41 92 12 95Z"/>`:''}
       <ellipse cx="10" cy="110" rx="9" ry="6" fill="${c.shoes}"/>
-      <path class="arm" d="M13 78L28 89" stroke="${c.skin}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M13 78L28 89" stroke="${c.skin}" stroke-width="9" stroke-linecap="round"/>
       ${['chiquinha','odango','cachos'].includes(c.hair)?`<circle cx="30" cy="32" r="15" fill="${c.hairColor}"/>`:''}
     </g>`).join('');
     f.el.innerHTML=`<svg viewBox="0 0 100 120" aria-hidden="true">
@@ -50,7 +50,7 @@ export class MiniStage {
   }
   setInput(i,input) {
     const f=this.figs[i];
-    const mode=input.win?'win':input.pose || (input.dance?'dance':input.singing?'sing':'idle');
+    const mode=input.win?'win':(input.dance?'dance':input.singing?'sing':'idle');
     if (mode!==f.mode) {
       f.mode=mode;
       f.el.dataset.mode=mode;

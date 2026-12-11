@@ -27,14 +27,14 @@
 body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 #show-controls { text-align:center; max-width:100%; position:relative }
 #powers:not([hidden]),#spells { display:flex; gap:5px; align-items:center; justify-content:center; flex-wrap:wrap }
-#powers:not([hidden]),#poses:not([hidden]) { background:#201338e6; padding:5px 10px; border-radius:20px; border:1px solid #ffffff38 }
+#powers:not([hidden]) { background:#201338e6; padding:5px 10px; border-radius:20px; border:1px solid #ffffff38 }
 .show-select,#show-controls button { color:white; border:1px solid #ffffff30; border-radius:14px; background:#433961; font:inherit; padding:6px 10px; cursor:pointer }
 #show-controls button { background:#ffffff10; font-size:18px; min-width:35px; padding:5px }
 #show-controls button:hover:enabled { background:#974f88 }
 #show-controls button:disabled,.av-chip:disabled,.show-select:disabled { opacity:.55; cursor:default }
 #energy { color:#ffe894; font-weight:700; font-size:14px }
 #rival { max-width:140px; font-size:14px }
-#poses button { font-size:14px; margin:2px }
+
 #crowd { height:24px; line-height:24px; font-weight:700; text-shadow:0 2px 4px #241232; pointer-events:none }
 #crowd:not(:empty)::before { content:"🙋🏾 🙌 🙋🏻‍♀️  "; }
 #crowd:not(:empty)::after { content:"  🙋🏽‍♀️ 🙌 🙋🏼"; }
@@ -80,10 +80,6 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 #mini-preview .mini-doll { width:85%; max-width:230px }
 #mini-winner .mini-doll { width:95px }
 .mini-doll svg { overflow:visible; display:block; width:100% }
-.mini-doll .arm { transform-origin:13px 78px }
-.mini-doll[data-mode="star"] .arm { transform:rotate(-35deg) }
-.mini-doll[data-mode="arms"] .arm,.mini-doll[data-mode="diva"] g:first-child .arm { transform:rotate(-110deg) }
-.mini-doll[data-mode="diva"] { transform:rotate(-14deg) }
 .mini-doll[data-mode="sing"] .mouth { ry:5px }
 .mini-doll.faint { transform:translateX(25%) rotate(-72deg); animation:none!important }
 @media(prefers-reduced-motion:no-preference) {
