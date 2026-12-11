@@ -191,8 +191,8 @@ function pushPlayers() {
   emit('players', pub);
 }
 
-/** quantas pessoas cabem numa sala (contando a dona). Pra deixar entrar 4, é só trocar aqui. */
-export const MAX_PLAYERS = 3;
+/** quantas pessoas cabem numa sala (contando a dona). */
+export const MAX_PLAYERS = 4;
 
 function findPeerByToken(token) {
   if (!token) return null;

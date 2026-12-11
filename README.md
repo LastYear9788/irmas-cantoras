@@ -1,10 +1,10 @@
 # 🎤 Irmãs Cantoras
 
-Karaokê online com até 3 amigas (cada uma no seu PC). Feito por um idiota para idiotas.
+Karaokê online com até 4 pessoas (cada uma no seu PC). Feito por um idiota para idiotas.
 
 ## Como jogar (3 passos)
 
-1. **Uma pessoa** abre o site, coloca o nome e clica em **Criar sala** → clica em **Copiar código** e manda as 4 letras pras amigas (cabem até 3 pessoas na sala, contando você).
+1. **Uma pessoa** abre o site, coloca o nome e clica em **Criar sala** → clica em **Copiar código** e manda as 4 letras pras amigas (cabem até 4 pessoas na sala, contando você).
 2. **Cada amiga** abre o site, coloca o nome, clica em **Entrar na sala de uma amiga** e cola o código.
 3. A dona da sala **cola um link do YouTube** e clica em **Adicionar**. As amigas também podem colar e clicar em **Sugerir**: a dona da sala aprova ou recusa. As aprovadas vão pra **Playlist**. Todas clicam em **Estou pronta!** e a dona da sala clica em **Começar!**
 
@@ -55,7 +55,7 @@ Durante a música, cada linha que termina ganha uma avaliação (✨ Perfeito, �
 
 ## Por dentro (pra quem for mexer)
 Site estático, sem build: HTML + CSS + JavaScript puro.
-- `js/net.js` + `js/peerjs.min.js` (PeerJS 1.5.4, MIT): salas via WebRTC (conexão direta entre os PCs; a dona da sala repassa as mensagens). O limite da sala é `MAX_PLAYERS` (hoje 3; pra liberar 4, é só trocar o número).
+- `js/net.js` + `js/peerjs.min.js` (PeerJS 1.5.4, MIT): salas via WebRTC (conexão direta entre os PCs; a dona da sala repassa as mensagens). O limite da sala é `MAX_PLAYERS` (4 pessoas, incluindo quem criou a sala).
 - `js/youtube.js`: player do YouTube.
 - `js/lyrics.js`: letra sincronizada. Tenta em ordem: [LRCLIB](https://lrclib.net), Deezer (bom pra música brasileira) e NetEase (bom pra internacional). Deezer e NetEase passam pelo nosso intermediário na Cloudflare (`proxy/worker.js`, plano grátis), com `cors.eu.org` e `allorigins` de reserva. Pra republicar o intermediário: `cd proxy && npx wrangler deploy`. Sempre confere se o nome da música bate com o título do vídeo.
 - `js/parts.js`: quem canta cada linha.

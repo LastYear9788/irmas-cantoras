@@ -1,5 +1,5 @@
 // Irmãs Cantoras — fluxo do app (telas, lobby, jogo, resultado)
-import { net, MAX_PLAYERS } from './net.js?v=28';
+import { net, MAX_PLAYERS } from './net.js?v=29';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
 import { MiniStage } from './mini.js?v=28';
@@ -75,7 +75,7 @@ function homeMode(mode) {
   $('home-join').classList.toggle('hidden', mode !== 'join');
   $('home-invite').classList.toggle('hidden', mode !== 'invite');
   $('home-msg').textContent = '';
-  $('home-sub').innerHTML = mode !== 'invite' ? `Karaokê com até ${MAX_PLAYERS} amigas. Quem canta melhor?`
+  $('home-sub').innerHTML = mode !== 'invite' ? `Karaokê para até ${MAX_PLAYERS} pessoas. Quem canta melhor?`
     : isRejoin ? `Você estava na sala <span class="invite-code">${inviteCode}</span>. Quer voltar?`
       : `Você foi convidada pra sala <span class="invite-code">${inviteCode}</span> 🎉`;
   $('btn-invite-join').textContent = isRejoin ? 'Voltar pra sala' : 'Entrar na sala';
