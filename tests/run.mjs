@@ -1,7 +1,8 @@
 // Testes automáticos (sem navegador). Rodar com:  node tests/run.mjs
 import { Scorer, syllables } from '../js/score.js';
 import { detectPitch, VoiceGate, SignalWatch, fftSizeFor, decimationFor, detectPitchDecimated } from '../js/pitch.js';
-import { assignParts, ALL } from '../js/parts.js';
+import { charges, newPlayer, resolve, reward, purchase, powers } from '../js/show.js';
+import { assignParts, chorusFlags, ALL } from '../js/parts.js';
 import { parseLRC, buildQueries, normName, findLyrics, findLyricVersions } from '../js/lyrics.js';
 import { extractVideoId } from '../js/youtube.js';
 import proxyWorker from '../proxy/worker.js';
@@ -355,6 +356,40 @@ console.log('\nMicrofone mudo x microfone com filtro');
 }
 
 console.log('\nBonequinha');
+test('novas roupas, asas, vitória e chapéus só aceitam opções da loja', () => {
+  const a = sanitizeAvatar({ outfit:'disco', wings:'angel', victory:'bow', hat:'alien', micColor:'red' });
+  assert(a.outfit==='disco' && a.wings==='angel' && a.victory==='bow' && a.hat==='alien' && a.micColor==='#ffffff');
+  assert(sanitizeAvatar({hat:'<img>', wings:5}).hat==='off');
+});
+test('loja não duplica compras nem deixa o saldo negativo', () => {
+  const w={coins:reward(10000),items:[]};
+  assert(reward(0)===0 && !purchase(w,'arena') && !purchase(w,'inexistente'));
+  assert(purchase(w,'egg') && !purchase(w,'egg') && w.coins===5);
+});
+test('refrão para dança também no modo juntas', () => {
+  assert(chorusFlags([{text:'Ô lá'},{text:'Solo'},{text:'O la!'}]).join()==='true,false,true');
+});
+test('ataques exigem alvo válido, intervalo e cargas', () => {
+  const p=[newPlayer(),newPlayer()];
+  for (const key of ['xyz','constructor',null,['ink']]) assert(!resolve(p,0,1,key,0,0));
+  assert(!resolve(p,0,0,'ink',0,0) && !resolve(p,0,3,'kiss',0,0));
+  assert(resolve(p,0,1,'ink',0,0).victim===1 && !resolve(p,0,1,'kiss',4999,0));
+  assert(resolve(p,0,1,'kiss',5000,0).victim===1 && !resolve(p,0,1,'ghost',10000,799));
+  assert(charges(p[0],800)===1 && resolve(p,0,1,'ghost',10000,800).victim===1);
+});
+test('escudo bloqueia, espelho devolve uma vez e defesa expira', () => {
+  for (const key of Object.keys(powers).slice(0,6)) {
+    const p=[newPlayer(),newPlayer(),newPlayer()];
+    resolve(p,1,0,'mirror',0,0);
+    assert(resolve(p,0,1,key,100,0).victim===0);
+    assert(!resolve(p,2,0,key,200,0));
+    assert(resolve(p,2,1,key,200,0).victim===1);
+    resolve(p,1,0,'shield',5000,0);
+    assert(resolve(p,0,1,key,6000,0).victim===-1);
+    resolve(p,1,0,'shield',10000,800);
+    assert(resolve(p,2,1,key,18000,0).victim===1);
+  }
+});
 test('visual que chega pela rede só aceita opções conhecidas', () => {
   const c = sanitizeAvatar({ hair: '<img onerror=x>', hairColor: 'red;}', outfit: 'moletom', main: '#ffffff', blush: 'sim', extra: 1 });
   assert(c.hair === AV_DEFAULT.hair && c.hairColor === AV_DEFAULT.hairColor, JSON.stringify(c));

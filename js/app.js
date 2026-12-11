@@ -1,15 +1,17 @@
 // Irmãs Cantoras — fluxo do app (telas, lobby, jogo, resultado)
-import { net, MAX_PLAYERS } from './net.js?v=25';
+import { net, MAX_PLAYERS } from './net.js?v=26';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
-import { assignParts, ALL } from './parts.js?v=25';
-import { mic } from './mic.js?v=23';
+import { MiniStage } from './mini.js?v=26';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=26';
+import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
+import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
-import { cam } from './cam.js?v=23';
-import { initCalibration, isCalibrationOpen, closeCalibration, renderBadges, stopCalHear } from './calibrate.js?v=23';
+import { cam } from './cam.js?v=26';
+import { initCalibration, isCalibrationOpen, closeCalibration, renderBadges, stopCalHear } from './calibrate.js?v=26';
 import { createLog, saveLog, lastLog, downloadLog } from './singlog.js?v=23';
 import { trapFocus, releaseFocus } from './a11y.js?v=23';
-import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=23';
+import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=26';
 
 const COLORS = ['#ff5fa2', '#4fb3ff', '#ffd166', '#7cf29a'];
 const ALL_COLOR = '#b388ff';
@@ -155,6 +157,8 @@ function enterLobby() {
   $('in-game-hint').classList.add('hidden');
   $('in-url').placeholder = net.isHost ? 'Cole um link do YouTube aqui' : 'Cole um link pra sugerir uma música';
   $('btn-load').textContent = net.isHost ? 'Adicionar' : 'Sugerir';
+  $('powers-on').disabled = $('venue').disabled = !net.isHost;
+  refreshVenue();
   $('mode-toggle').classList.toggle('locked', !net.isHost);
   $('btn-start').classList.toggle('hidden', !net.isHost);
   $('btn-end').classList.toggle('hidden', !net.isHost);
@@ -733,11 +737,25 @@ function songCard(id, title, status, cls) {
   $('song-status').className = 'song-status ' + cls;
 }
 
+const concert = showController(net,state,mic,toast);
+const wallet = loadWallet();
+function saveWallet() {
+  try { localStorage.setItem('ic-show', JSON.stringify(wallet)); }
+  catch { toast('O navegador não conseguiu salvar suas moedas.'); }
+}
+function refreshVenue() {
+  for (const option of $('venue').options) {
+    option.disabled = net.isHost && option.value!=='classic' && !wallet.items.includes(option.value);
+    option.textContent = venues[option.value] + (option.disabled ? ' 🔒 Loja' : '');
+  }
+}
+for (const [id,label] of Object.entries(venues)) $('venue').add(new Option(label,id));
+$('venue').onchange = $('powers-on').onchange = broadcastSetup;
 function broadcastSetup() {
   if (!net.isHost) return;
   // { ...wins } = objeto comum (o PeerJS não sabe enviar o objeto "sem protótipo" usado aqui dentro)
   net.broadcast({
-    type: 'setup', song: state.song, mode: state.mode, queue: state.queue, pending: state.pending,
+    type: 'setup', duel: $('powers-on').checked, venue: $('venue').value, song: state.song, mode: state.mode, queue: state.queue, pending: state.pending,
     wins: { ...state.wins }, inGame: !!(state.game && !state.game.finished),
   });
 }
@@ -746,6 +764,8 @@ function broadcastSetup() {
 let guestPreparing = null;   // (convidada) vídeo que está sendo preparado agora
 net.on('setup', async (msg) => {
   state.mode = msg.mode;
+  $('powers-on').checked = !!msg.duel;
+  $('venue').value = msg.venue || 'classic';
   // o que vem pela rede vai parar no HTML: só aceita ID de vídeo de verdade e vitória que é número
   const okItem = (q) => !!q && typeof q === 'object' && /^[\w-]{11}$/.test(q.videoId);
   state.queue = Array.isArray(msg.queue) ? msg.queue.filter(okItem) : [];
@@ -818,7 +838,7 @@ function startRound() {
   }
   const players = net.players.map((p) => ({ id: p.id, name: p.name }));
   net.broadcast({
-    type: 'start',
+    type: 'start', duel: $('powers-on').checked, venue: $('venue').value,
     round: state.round + 1,
     at: net.hostNow() + 4500,
     who: assignParts(state.song.lines, state.mode, players.length),
@@ -851,6 +871,9 @@ net.on('start', async (msg) => {
     myPhotos: [], peakPhoto: null, peak: 0, lastPeakShot: 0,
   };
   if (myIndex >= 0) state.game.log = newLog(state.game);
+  state.avatars[net.myId] = myAvatar;
+  state.game.chorus = chorusFlags(lines);
+  concert.start(state.game,msg);
   setupAvatars(state.game);
   renderShiftVal(savedShift);
   state.photos = Object.create(null);
@@ -1007,13 +1030,14 @@ function gameLoop(round) {
   const g = state.game;
   if (!g || g.round !== round || g.finished) return;
   requestAnimationFrame((now) => { watchFps(now); g.frames = (g.frames || 0) + 1; gameLoop(round); });
-  if (g.av && !document.hidden) { try { g.av.stage.frame(performance.now()); } catch (e) { stopAvatars(g); } }
+  if (g.av && !g.av.stage.mini && !document.hidden) { try { g.av.stage.frame(performance.now()); } catch (e) { miniGame(g); } }
   if (!g.started) return;
 
   const { lt, k, active } = lyricPos(g);
   const lines = g.lines;
   if (active >= 0) setLyrics(active, k, (lt - lines[active].t) / (lines[active].end - lines[active].t));
   else setLyrics(-1, k);
+  concert.tick(g,k,active);
   updateBanner(active, k, lt);
   checkEnd(g);   // fim: vídeo acabou, ou 6s depois da última linha
 }
@@ -1089,8 +1113,9 @@ net.on('avatar', (msg) => {
 
 /** começo da música: monta o palco com as bonequinhas de quem está cantando */
 async function setupAvatars(g) {
-  if (!avatarsEnabled() || innerWidth <= 760) return;
-  try { await loadThree(THREE_SRC); } catch (e) { return; }
+  if (!avatarsEnabled()) return;
+  if (innerWidth <= 760) return miniGame(g);
+  try { await loadThree(THREE_SRC); } catch (e) { return miniGame(g); }
   if (state.game !== g || g.finished) return;
   const canvas = $('av-layer');
   canvas.classList.remove('hidden');
@@ -1098,7 +1123,7 @@ async function setupAvatars(g) {
     if (!avStage) { avStage = new AvatarStage(canvas, { mode: 'game', lite: isLite() }); avStage.setAnchor(() => ({ card: document.querySelector('.lyrics-card').getBoundingClientRect(), right: document.querySelector('.react-pill').getBoundingClientRect().left - 6 })); }
     avStage.setLite(isLite());
     avStage.resize();
-  } catch (e) { canvas.classList.add('hidden'); avStage = null; return; }   // PC sem 3D (WebGL): segue sem bonequinha
+  } catch (e) { canvas.classList.add('hidden'); avStage = null; return miniGame(g); }
   // eu no canto esquerdo; as outras do lado direito e depois pra dentro (até 4 no palco)
   const order = g.players.map((p, i) => i).sort((a, b) => (a === g.myIndex ? -1 : b === g.myIndex ? 1 : a - b)).slice(0, 4);
   const figOf = new Map();
@@ -1110,25 +1135,34 @@ async function setupAvatars(g) {
     else if (!state.avatars[p.id]) state.avatars[p.id] = randomAvatar();
     return { cfg: state.avatars[p.id], slot, color: colorOf(pi) };
   });
-  avStage.setPlayers(list);
+  try { avStage.setPlayers(list); } catch { return miniGame(g); }
   g.av = { stage: avStage, figOf, remote: Object.create(null), syl: -1, line: -1, pm: 0, sentAt: 0, sentL: -1, sentB: 99 };
 }
 /**
  * PC engasgando com as bonequinhas? 1º passa pro modo leve delas; se continuar,
- * desliga nesta música (a nota e o vídeo valem mais que o enfeite).
+ * troca pelo palco 2D nesta música.
  */
+function miniGame(g) {
+  if (state.game!==g || g.finished) return;
+  stopAvatars(g);
+  const stage=new MiniStage($('minis'));
+  stage.setPlayers(g.players.map(p=>({cfg:state.avatars[p.id]})));
+  g.skipEncore=true;
+  g.av={stage,figOf:new Map(g.players.map((_,i)=>[i,i])),remote:Object.create(null),sentAt:0};
+}
 function avatarGuard(g) {
-  if (!g.av || document.hidden || !g.started) return;
+  if (!g.av || g.av.stage.mini || document.hidden || !g.started) return;
   const slow = g.fps < 24 || (g.av.stage.cost || 0) > 12 || (g.sawPlaying && g.diag.notPlaying > 1.5);
   g.av.slow = slow ? (g.av.slow || 0) + 1 : Math.max(0, (g.av.slow || 0) - 1);
   if (g.av.slow >= 3 && !g.av.stage.lite) { g.av.stage.setLite(true); g.av.slow = 0; g.av.wasLite = true; logEv('bonequinha', 'leve'); }
   else if (g.av.slow >= 4 && g.av.stage.lite) {
-    logEv('bonequinha', 'desligada');
-    stopAvatars(g);
-    toast('🎀 As bonequinhas foram desligadas nesta música pra não travar o seu PC.', 5000);
+    logEv('bonequinha', '2D');
+    miniGame(g);
+    toast('🎀 Troquei as bonequinhas para 2D pra aliviar seu PC.', 4000);
   }
 }
 function stopAvatars(g) {
+  if (g?.av?.stage.mini) g.av.stage.clear();
   if (g) g.av = null;
   $('av-layer').classList.add('hidden');
   if (avStage) avStage.clear();
@@ -1167,20 +1201,29 @@ function avatarTick(g, active, lt, m, now) {
     let vol = 0, brow = 0;
     if (pi === g.myIndex) { vol = myVol; brow = myBrow; }
     else { const r = av.remote[pi]; if (r && now - r.at < 700) { vol = r.l / 10; brow = r.b / 10; } }
-    av.stage.setInput(fi, { singing, vol, brow, vowel, onset });
+    const p = g.party[pi];
+    const pose = g.gap && g.gaps.get(p.lastGap)===g.gap ? p.pose : null;
+    av.stage.setInput(fi, { singing, vol, brow, vowel, onset, pose, dance: g.chorus[active] ? lt : 0 });
   }
 }
 function avatarReact(g, kind) {
   if (!kind || g.myIndex < 0) return;
+  audience(g.players[g.myIndex].name,kind);
   if (g.av) { const f = g.av.figOf.get(g.myIndex); if (f !== undefined) g.av.stage.react(f, kind); }
   net.broadcast({ type: 'voz', round: g.round, l: 0, b: 0, k: kind });
 }
+function audience(name,kind) {
+  const cheers = { perfect:'📣 AAAAA! Bis!', good:'👏👏👏', miss:'🍅 Lá vem tomate!' };
+  if (Object.hasOwn(cheers,kind)) concert.crowd(cheers[kind]+' • '+name,kind);
+}
 net.on('voz', (msg) => {
   const g = state.game;
-  if (!g || !g.av || msg.round !== g.round || msg.from === net.myId) return;
+  if (!g || g.finished || msg.round !== g.round || msg.from === net.myId) return;
   const pi = g.players.findIndex((p) => p.id === msg.from);
   if (pi < 0) return;
   const n = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
+  if (msg.k) audience(g.players[pi].name,msg.k);
+  if (!g.av) return;
   if (msg.k) { const f = g.av.figOf.get(pi); if (f !== undefined) g.av.stage.react(f, String(msg.k)); return; }
   g.av.remote[pi] = { l: n(msg.l, 0, 10), b: n(msg.b, -10, 10), at: performance.now() };
 });
@@ -1210,6 +1253,19 @@ document.querySelector('.av-tabs').addEventListener('keydown', (e) => {
 // Esc fecha o provador (igual à calibração)
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('av-modal').classList.contains('hidden')) closeAvatarModal(); });
 $('av-panel').addEventListener('click', (e) => {
+  const buy = e.target.closest('[data-buy]');
+  if (buy) {
+    if (purchase(wallet,buy.dataset.buy)) {
+      saveWallet();
+      refreshVenue();
+      const [key,id] = stock.find(x=>x[1]===buy.dataset.buy);
+      if (key==='venue') {
+        if (net.isHost) { $('venue').value=id; broadcastSetup(); }
+      } else setMyAvatar({...myAvatar,[key]:id});
+      renderAvPanel();
+    }
+    return;
+  }
   const b = e.target.closest('[data-k]'); if (!b) return;
   const k = b.dataset.k; const v = k === 'blush' ? b.dataset.v === 'true' : b.dataset.v;
   setMyAvatar({ ...myAvatar, [k]: v });
@@ -1218,7 +1274,7 @@ $('av-panel').addEventListener('click', (e) => {
 function setMyAvatar(cfg) {
   myAvatar = sanitizeAvatar(cfg);
   saveMyAvatar(myAvatar);
-  if (avPrev) avPrev.setLook(0, myAvatar);
+  if (avPrev) { avPrev.setLook(0, myAvatar); if (avPrev.mini) avPrev.setInput(0,{win:avTab==='show'}); }
   clearTimeout(avShareTimer); avShareTimer = setTimeout(shareAvatar, 600);
 }
 function renderAvPanel() {
@@ -1232,11 +1288,18 @@ function renderAvPanel() {
   const chips = (k, list) => `<div class="av-chips">${list.map(([v, l]) => `<button class="av-chip" type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(me[k]) === String(v)}">${l}</button>`).join('')}</div>`;
   const sw = (k, list) => `<div class="av-chips">${list.map((c) => `<button class="av-sw" type="button" style="background:${c}" data-k="${k}" data-v="${c}" aria-pressed="${me[k] === c}" aria-label="cor ${c}"></button>`).join('')}</div>`;
   const opt = (label, html) => `<div class="av-opt"><span>${label}</span>${html}</div>`;
+  const owned = k => stock.filter(([key,id])=>key===k && wallet.items.includes(id)).map(([,id,label])=>[id,label]);
   const T = {
+    show: () => opt('🪙 '+wallet.coins+' moedas · ganhe cantando', '<div class="av-chips">'+stock.map(([key,id,label,cost])=>
+      wallet.items.includes(id) ? '<span class="av-chip">✓ '+label+'</span>' :
+      '<button class="av-chip" data-buy="'+id+'" '+(wallet.coins<cost?'disabled':'')+'>'+label+' · '+cost+' 🪙</button>').join('')+'</div>')+
+      opt('Palcos ficam disponíveis para quem cria a sala. Roupas e acessórios ficam nas abas do provador.', '')+
+      opt('Vitória',chips('victory',[['spin','🌀 Giro'],['jump','✨ Saltos'],['bow','🌹 Reverência']]))+
+      opt('Microfone',sw('micColor',O.accColor)),
     cabelo: () => opt('Penteado', chips('hair', O.hair)) + opt('Franja', chips('bangs', O.bangs)) + opt('Cor do cabelo', sw('hairColor', O.hairColor)),
-    roupa: () => opt('Roupa', chips('outfit', O.outfit)) + opt('Cor principal', sw('main', O.cloth)) + opt('Cor do detalhe', sw('detail', O.cloth)) + opt('Sapatinho', sw('shoes', O.cloth)),
+    roupa: () => opt('Roupa', chips('outfit', [...O.outfit,...owned('outfit')])) + opt('Cor principal', sw('main', O.cloth)) + opt('Cor do detalhe', sw('detail', O.cloth)) + opt('Sapatinho', sw('shoes', O.cloth)),
     rosto: () => opt('Pele', sw('skin', O.skin)) + opt('Olhos', sw('eye', O.eye)) + opt('Bochechinha', chips('blush', [['true', 'Rosadinha'], ['false', 'Sem']])),
-    enfeite: () => opt('Enfeite', chips('acc', O.acc)) + opt('Cor do enfeite (e dos elásticos)', sw('accColor', O.accColor)),
+    enfeite: () => opt('Asas',chips('wings',[['off','Sem'],...owned('wings')])) + opt('Chapéu',chips('hat',[['off','Sem'],...owned('hat')])) + opt('Enfeite', chips('acc', O.acc)) + opt('Cor do enfeite (e dos elásticos)', sw('accColor', O.accColor)),
   };
   $('av-panel').innerHTML = T[avTab]();
 }
@@ -1249,11 +1312,15 @@ async function openAvatarModal() {
   try {
     await loadThree(THREE_SRC);
     if ($('av-modal').classList.contains('hidden')) return;
+    $('av-preview').hidden=false;
     if (!avPrev) avPrev = new AvatarStage($('av-preview'), { mode: 'preview', lite: isLite() });
     avPrev.setPlayers([{ cfg: myAvatar, slot: 0 }]);
     $('av-msg').textContent = '';
   } catch (e) {
-    $('av-msg').textContent = 'Não consegui abrir o 3D neste PC. Dá pra escolher o visual mesmo assim; as outras vão ver.';
+    $('av-preview').hidden=true;
+    avPrev=new MiniStage($('mini-preview'));
+    avPrev.setPlayers([{cfg:myAvatar}]);
+    $('av-msg').textContent = 'Prévia em 2D neste PC.';
     return;
   }
   cancelAnimationFrame(avPrevRaf);
@@ -1262,7 +1329,7 @@ async function openAvatarModal() {
     avPrevRaf = requestAnimationFrame(loop);
     // "lá-lá-lá" de mentirinha pra ver a boquinha mexendo
     const k = Math.floor(now / 340), x = (now % 340) / 340;
-    avPrev.setInput(0, { singing: Math.floor(now / 4000) % 2 === 0, vol: x < 0.8 ? 0.3 + 0.6 * Math.sin(Math.PI * x / 0.8) : 0, brow: Math.sin(k * 0.9) * 0.5, vowel: 'aeoia'[k % 5], onset: x < 0.1 });
+    avPrev.setInput(0, { win: avTab==='show', singing: Math.floor(now / 4000) % 2 === 0, vol: x < 0.8 ? 0.3 + 0.6 * Math.sin(Math.PI * x / 0.8) : 0, brow: Math.sin(k * 0.9) * 0.5, vowel: 'aeoia'[k % 5], onset: x < 0.1 });
     avPrev.spin(now);
     avPrev.frame(now);
   };
@@ -1275,7 +1342,11 @@ function closeAvatarModal() {
   releaseFocus($('av-modal'));
   cancelAnimationFrame(avPrevRaf);
   // libera o 3D do provador (PC fraco não precisa ficar com 2 palcos abertos)
-  if (avPrev) { avPrev.dispose(); avPrev = null; }
+  if (avPrev) {
+    if (!avPrev.mini) $('av-preview').replaceWith($('av-preview').cloneNode(false));
+    avPrev.dispose();
+    avPrev = null;
+  }
 }
 
 /* ---------- relatório de diagnóstico (pra descobrir depois por que não contou) ---------- */
@@ -1798,6 +1869,7 @@ function finishRound() {
   // a música acabou no meio de uma linha minha: ela também vai pro relatório (antes só as que terminavam)
   if (g.myIndex >= 0 && g.prevActive >= 0) { const r = g.scorer.lineResult(g.prevActive); if (r) logLine(g, g.prevActive, r); }
   g.finished = true;
+  concert.stop();
   stopAvatars(g);
   yt.pause();
   mic.monitor(false);
@@ -1813,6 +1885,9 @@ function finishRound() {
 
   if (g.myIndex >= 0) {
     const result = g.scorer.final();
+    g.earned = reward(result.total);
+    wallet.coins += g.earned;
+    saveWallet();
     if (g.log) {
       g.log.finish({ final: result, diagWhy: g.diag && g.diag.why, mic: mic.info(), sync: g.sync || null });
       saveLog(g.log);
@@ -1837,6 +1912,41 @@ net.on('final', (msg) => {
   if (state.game.finished) renderResults();
 });
 
+let winnerStage;
+async function encore(g,top) {
+  const id = top?.r.total>0 ? top.id : '';
+  if (g.encoreId===id) return;
+  g.encoreId=id;
+  $('encore').hidden=false;
+  const hits=g.party.map(p=>p.hits);
+  const best=Math.max(...hits);
+  $('prize').textContent='🪙 +'+(g.earned||0)+' · Saldo '+wallet.coins+
+    (best ? '  🏅 Poses • '+g.players.filter((_,i)=>hits[i]===best).map(p=>p.name).join(' e ')+' ('+best+')':'');
+  const canvas=$('winner');
+  canvas.hidden=true;
+  const mini=new MiniStage($('mini-winner'));
+  mini.clear();
+  if (!id || !avatarsEnabled() || !state.avatars[id]) return;
+  const flat=()=>{ mini.setPlayers([{cfg:state.avatars[id]}]); mini.setInput(0,{win:true}); };
+  if (g.skipEncore) return flat();
+  try {
+    await loadThree(THREE_SRC);
+    if (state.game!==g || g.encoreId!==id) return;
+    canvas.hidden=false;
+    winnerStage ||= new AvatarStage(canvas,{mode:'preview',lite:true});
+    winnerStage.resize();
+    winnerStage.setPlayers([{cfg:state.avatars[id]}]);
+    winnerStage.setInput(0,{win:true});
+    winnerStage.react(0,'good');
+    const end=performance.now()+4500;
+    function frame(t) {
+      if (state.game!==g || g.encoreId!==id) return;
+      winnerStage.frame(t);
+      if (t<end) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  } catch { canvas.hidden=true; flat(); }
+}
 function renderResults() {
   const g = state.game; if (!g) return;
   const rows = g.players.map((p, i) => ({ ...p, i, r: state.finals[p.id] }));
@@ -1853,6 +1963,7 @@ function renderResults() {
       broadcastSetup();
     }
   }
+  if (complete) encore(g, tie ? null : top);
   const medals = complete ? medalsFor(done) : {};
   if (!complete) {
     $('result-crown').textContent = '⏳';
@@ -2112,7 +2223,13 @@ $('btn-other').onclick = () => {
   net.broadcast({ type: 'lobby', autoStart: state.queue.length > 0 });
 };
 net.on('lobby', (msg) => {
+  if (winnerStage) {
+    $('winner').replaceWith($('winner').cloneNode(false));
+    winnerStage.dispose();
+    winnerStage=null;
+  }
   clearRecording();
+  concert.stop();
   if (state.game) stopAvatars(state.game);
   state.game = null;
   $('in-game-hint').classList.add('hidden');

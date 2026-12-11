@@ -32,7 +32,76 @@ let activeDeviceId = '';      // o aparelho que o navegador abriu de verdade (pr
 let wantedDeviceId = '';      // o que foi pedido ("" = padrão do sistema): é com isso que se compara
 let startP = null;            // ligando o microfone agora (2 cliques seguidos não abrem 2 microfones)
 
+// Dois atrasos decrescentes em fases opostas elevam o tom só no fone.
+// O analisador e o MediaRecorder continuam ligados à fonte original.
+let output=null, chip=false;
+let lastCheer=-Infinity;
+const sounds=new Map();
+// Efeitos curtos em mono, gerados uma vez e reutilizados nas próximas linhas.
+function crowdSound(kind) {
+  if (sounds.has(kind)) return sounds.get(kind);
+  const rate=16000;
+  const sound=ctx.createBuffer(1,rate*.85,rate), samples=sound.getChannelData(0);
+  let low=0;
+  for (let i=0;i<samples.length;i++) {
+    const t=i/rate, noise=Math.random()*2-1;
+    low+=.25*(noise-low);
+    if (kind==='perfect') {
+      const whistle=Math.sin(2*Math.PI*(530*t+360*t*t));
+      samples[i]=(.18*low+.025*whistle)*Math.sin(Math.PI*t/.85);
+    } else if (kind==='good') {
+      samples[i]=.09*(noise-low)*(Math.exp(-54*(t%.115))+Math.exp(-60*(t%.088)))*(1-t);
+    } else samples[i]=(.25*low+.08*Math.sin(2*Math.PI*(190*t-260*t*t)))*Math.exp(-10*t);
+  }
+  sounds.set(kind,sound);
+  return sound;
+}
+function routeMonitor(input) {
+  const c=input.context;
+  output={input,c,nodes:[]};
+  connectOutput();
+}
+function connectOutput() {
+  if (!output) return;
+  const {input,c,nodes}=output;
+  for (const node of nodes) {
+    try { input.disconnect(node); } catch {}
+    node.stop?.(); node.disconnect();
+  }
+  nodes.length=0;
+  if (!chip) {
+    const dry=c.createGain();
+    input.connect(dry).connect(c.destination);
+    nodes.push(dry);
+    return;
+  }
+  const duration=.06;
+  for (const phase of [0,.5]) {
+    const delay=c.createDelay(.1), gain=c.createGain();
+    const wave=c.createBuffer(2,Math.round(c.sampleRate*duration),c.sampleRate);
+    const d=wave.getChannelData(0), a=wave.getChannelData(1);
+    for (let i=0;i<d.length;i++) {
+      const x=(i/d.length+phase)%1;
+      d[i]=.03*(1-x);
+      a[i]=Math.sin(Math.PI*x)**2;
+    }
+    const osc=c.createBufferSource(), split=c.createChannelSplitter(2);
+    gain.gain.value=0;
+    osc.buffer=wave;
+    osc.loop=true;
+    osc.connect(split);
+    split.connect(delay.delayTime,0);
+    split.connect(gain.gain,1);
+    input.connect(delay).connect(gain).connect(c.destination);
+    osc.start();
+    nodes.push(delay,gain,split,osc);
+  }
+}
 function stopMonitor() {
+  if (output) {
+    for (const node of output.nodes) { node.stop?.(); node.disconnect(); }
+    output=null;
+  }
   if (monGain) {
     try { monGain.disconnect(); } catch (e) { /* ok */ }
     monGain = null;
@@ -211,6 +280,16 @@ export const mic = {
    * (zero conflito com Discord/Windows e gravação perfeita).
    * Se está com filtro de eco, abre um caminho paralelo cru pro fone e pra análise/gravação.
    */
+  cheer(kind) {
+    if (!ctx || ctx.state!=='running' || performance.now()-lastCheer<900) return;
+    lastCheer=performance.now();
+    const fx=ctx.createBufferSource();
+    fx.buffer=crowdSound(kind);
+    fx.connect(ctx.destination);
+    fx.onended=()=>fx.disconnect();
+    fx.start();
+  },
+  squirrel(on) { if (chip!==on) { chip=on; connectOutput(); } },
   monitor(on) {
     const token = ++monToken;
     if (!on || !mic.active) { stopMonitor(); last = null; return; }
@@ -220,7 +299,7 @@ export const mic = {
       monGain = ctx.createGain();
       monGain.gain.value = 1;
       src.connect(monGain);
-      monGain.connect(ctx.destination);
+      routeMonitor(monGain);
       return;
     }
     if (mon) return;
@@ -230,7 +309,7 @@ export const mic = {
       if (token !== monToken || mon || !mic.active) { s.getTracks().forEach((t) => t.stop()); return; }
       const c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 });
       const source = c.createMediaStreamSource(s);
-      source.connect(c.destination);
+      routeMonitor(source);
       const an = c.createAnalyser();
       an.fftSize = pickFftSize(c.sampleRate);
       source.connect(an);

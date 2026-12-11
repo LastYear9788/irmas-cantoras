@@ -16,7 +16,8 @@ export const AV_OPTIONS = {
 };
 
 export const AV_DEFAULT = {
-  hair: 'chiquinha', bangs: 'franja', hairColor: '#4a2e22', outfit: 'vestido', main: '#ff8fc0', detail: '#ffffff',
+  hair: 'chiquinha', bangs: 'franja', hairColor: '#4a2e22', outfit: 'vestido',
+  wings: 'off', victory: 'spin', micColor: '#ffffff', hat: 'off', main: '#ff8fc0', detail: '#ffffff',
   shoes: '#ff5fa2', skin: '#ffe2cf', eye: '#5a3825', blush: true, acc: 'laco', accColor: '#ff5fa2',
 };
 
@@ -32,7 +33,11 @@ export function sanitizeAvatar(x) {
     hair: oneOf(o.hair, keys(O.hair), AV_DEFAULT.hair),
     bangs: oneOf(o.bangs, keys(O.bangs), AV_DEFAULT.bangs),
     hairColor: oneOf(o.hairColor, O.hairColor, AV_DEFAULT.hairColor),
-    outfit: oneOf(o.outfit, keys(O.outfit), AV_DEFAULT.outfit),
+    outfit: oneOf(o.outfit, [...keys(O.outfit), 'disco', 'gala'], AV_DEFAULT.outfit),
+    wings: oneOf(o.wings, ['off', 'angel', 'fairy'], 'off'),
+    victory: oneOf(o.victory, ['spin', 'jump', 'bow'], 'spin'),
+    micColor: oneOf(o.micColor, O.accColor, '#ffffff'),
+    hat: oneOf(o.hat, ['off','egg','alien'], 'off'),
     main: oneOf(o.main, O.cloth, AV_DEFAULT.main),
     detail: oneOf(o.detail, O.cloth, AV_DEFAULT.detail),
     shoes: oneOf(o.shoes, O.cloth, AV_DEFAULT.shoes),
@@ -227,6 +232,15 @@ function buildOutfit(cfg, body) {
   const M = toon(cfg.main), D = toon(cfg.detail);
   const cone = (rt, rb, h) => geo(`k${rt}_${rb}_${h}`, () => new T.CylinderGeometry(rt, rb, h, q(32, 12)));
   switch (cfg.outfit) {
+    case 'disco':
+      body.add(mesh(cone(0.37, 0.45, 0.54), M, 0, 0.93, 0));
+      for (let i = 0; i < 3; i++) body.add(mesh(cone(0.45+i*.1, 0.63+i*.1, .2), i===1 ? M : D, 0, .65-i*.15, 0));
+      break;
+    case 'gala':
+      body.add(mesh(cone(.34,.84,1.1),M,0,.65,0));
+      body.add(mesh(cone(.51,.58,.14),D,0,.82,0));
+      for (const s of [-1,1]) body.add(mesh(SML(),D,s*.4,1.12,0,.23));
+      break;
     case 'vestido':
       body.add(mesh(cone(0.36, 0.72, 0.85), M, 0, 0.7, 0));
       body.add(rx(mesh(geo('frill', () => new T.TorusGeometry(0.7, 0.06, 8, 48)), D, 0, 0.29, 0), Math.PI / 2));
@@ -278,7 +292,7 @@ function buildGirl(cfg, ringColor) {
   });
   const mic = new T.Group(); mic.position.set(0, -0.46, 0); mic.rotation.x = 2.17; arms[1].add(mic);
   mic.add(mesh(CYL(), toon('#5b4a72'), 0, 0.16, 0, 0.045, 0.32, 0.045));
-  mic.add(mesh(SML(), toon('#f2eef8'), 0, 0.37, 0, 0.12));
+  mic.add(mesh(SML(), toon(cfg.micColor), 0, 0.37, 0, 0.12));
   mic.add(rx(mesh(geo('micring', () => new T.TorusGeometry(0.1, 0.025, 6, 16)), toon(cfg.accColor), 0, 0.3, 0, 1), Math.PI / 2));
 
   const head = new T.Group(); head.position.y = 2.0; body.add(head);
@@ -310,6 +324,25 @@ function buildGirl(cfg, ringColor) {
   const frown = mesh(arcm, toon('#8a2a52'), 0, -0.06, 0.01); mouth.add(frown);
   const swing = buildHair(cfg, head);
   buildAcc(cfg, head);
+  if (cfg.hat === 'egg') {
+    head.add(mesh(SML(), toon('#ffffff'), 0, 1.04, .18, .7,.12,.52));
+    head.add(mesh(SML(), toon('#ffbe31'), 0, 1.16, .28, .29,.2,.29));
+  }
+  for (const s of [-1,1]) {
+    if (cfg.hat === 'alien') {
+      head.add(mesh(CYL(),toon(cfg.accColor),s*.53,1,0,.04,.76,.04));
+      head.add(mesh(SML(),toon('#abff65'),s*.53,1.36,0,.2));
+      head.add(mesh(SML(),dark,s*.53,1.36,.18,.09));
+    }
+    if (cfg.wings !== 'off') {
+      const wing = toon(cfg.wings === 'angel' ? '#ffffff' : cfg.accColor);
+      for (let j=0;j<3;j++) {
+        const feather = mesh(SML(),wing,s*(.93-j*.09),1.12-j*.23,-.24,.7,.21,.12);
+        feather.rotation.z = s*(.58-j*.37);
+        body.add(feather);
+      }
+    }
+  }
   const keep = new Set([shadow, inner, tongue, smile, frown, ...brows, ...eyes.flatMap((e) => [e.happy, e.star])]);
   const owned = mergeStatic(root, keep);
   return { root, body, head, arms, eyes, brows, inner, tongue, smile, frown, swing, shadow, owned };
@@ -511,6 +544,8 @@ export class AvatarStage {
 
   react(i, kind) {
     const f = this.figs[i]; if (!f || !['perfect', 'good', 'miss'].includes(kind)) return;
+    f.misses = kind === 'miss' ? (f.misses || 0)+1 : 0;
+    if (f.misses >= 2) { f.faint = 1.6; f.misses = 0; }
     f.mood = kind; f.moodT = 1.8;
     if (kind === 'perfect') { f.jump = 1; if (!this.reduce) for (let n = 0; n < (this.lite ? 4 : 10); n++) this.spawn(f, 'star'); }
   }
@@ -599,6 +634,30 @@ export class AvatarStage {
     R.head.rotation.z = f.tilt * 0.12; R.head.rotation.y = f.look; R.head.rotation.x = -f.brow * 0.08;
     R.arms[1].rotation.x = -1.25 * f.mic; R.arms[1].rotation.z = 0.32 - 0.62 * f.mic;
     R.arms[0].rotation.z = -0.32 - (f.mood === 'perfect' ? 1.9 * Math.min(1, f.moodT) : 0) + Math.sin(t * 2.4 + i) * 0.08;
+    // Coreografia no relógio da música, sem outro loop de renderização.
+    const beat = this.reduce ? 0 : Math.sin((inp.dance || 0) * Math.PI * 3);
+    R.body.rotation.set(0, 0, beat * .13);
+    R.body.position.x = beat * .13;
+    if (inp.dance) R.arms[0].rotation.z = -1.6 + beat * .8;
+    if (inp.pose) {
+      R.arms[0].rotation.z = inp.pose === 'star' ? -1.5 : -2.65;
+      R.arms[1].rotation.z = inp.pose === 'diva' ? .4 : -R.arms[0].rotation.z;
+      R.body.rotation.z = inp.pose === 'diva' ? -.25 : 0;
+    }
+    if (inp.win && !this.reduce) {
+      const phase = t*4;
+      R.arms[0].rotation.z = -2.6;
+      if (f.cfg.victory === 'spin') R.body.rotation.y = phase;
+      if (f.cfg.victory === 'jump') R.body.position.y = .46*Math.abs(Math.sin(phase));
+      if (f.cfg.victory === 'bow') R.body.rotation.x = .48*(1-Math.cos(phase));
+    }
+    if (f.faint > 0) {
+      f.faint = Math.max(0, f.faint-dt);
+      const fall = Math.min(1, f.faint*3, (1.6-f.faint)*3);
+      R.body.rotation.z = fall*(this.reduce ? .2 : 1.32);
+      R.body.position.x = fall*1.23;
+      R.body.position.y = .36*fall;
+    }
     R.swing.forEach((p, k) => { p.rotation.z = Math.sin(t * 3 + k * 1.3) * 0.12 - f.bob * 0.15; p.rotation.x = Math.sin(t * 2.2 + k) * 0.06; });
     const mood = f.mood;
     R.eyes.forEach((e) => {

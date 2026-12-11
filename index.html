@@ -6,6 +6,7 @@
   <title>Irmãs Cantoras</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
   <link rel="stylesheet" href="css/glass.css?v=25">
+  <link rel="stylesheet" href="css/show.css?v=26">
   <script src="js/peerjs.min.js?v=1.5.4"></script>
   <script>
     // (navegador com cookies/armazenamento bloqueado: localStorage dá erro, então tudo vai dentro de try)
@@ -19,7 +20,7 @@
         document.documentElement.classList.add('lite');
     } catch (e) { /* ok */ }
   </script>
-  <script type="module" src="js/app.js?v=25"></script>
+  <script type="module" src="js/app.js?v=26"></script>
   <script type="module" src="js/theme.js?v=23"></script>
 </head>
 <body>
@@ -176,6 +177,11 @@
             <button data-mode="together" class="seg">🎶 Juntas</button>
           </div>
           <p id="mode-hint" class="hint"></p>
+          <label><input type="checkbox" id="powers-on"> ⚡ Duelo de poderes</label>
+          <p class="hint">A partir de 2 pessoas. Comece com 2 cargas e ganhe mais uma a cada 800 pontos. Esquilo muda a voz só no retorno com fones.</p>
+          <label><input type="checkbox" id="audience-sound"> 📣 Som da plateia no meu PC</label>
+          <label for="venue">🎪 Palco da sala</label>
+          <select id="venue" class="show-select"></select>
 
           <button id="btn-start" class="btn btn-primary btn-big" disabled>Começar!</button>
           <p id="start-hint" class="hint center"></p>
@@ -210,6 +216,15 @@
         <button id="score-status" class="score-status glass hidden" type="button" aria-live="polite"></button>
       </div>
 
+      <div id="show-controls">
+        <div id="minis"></div>
+        <div id="crowd" role="status"></div>
+        <div id="poses" hidden></div>
+        <div id="powers" hidden>
+          <select id="rival" class="show-select" aria-label="Escolher adversária"></select>
+          <span id="energy"></span><div id="spells"></div>
+        </div>
+      </div>
       <div class="game-bottom">
         <div class="glass pill mic-pill">
           🎤 <div class="meter small"><div id="game-meter" class="meter-fill"></div></div>
@@ -245,6 +260,7 @@
       <div class="card glass result-card liquid">
         <div id="result-crown" class="crown">👑</div>
         <h2 id="result-title" class="title small">Resultado</h2>
+        <div id="encore" hidden><div id="mini-winner"></div><canvas id="winner"></canvas><div id="prize"></div></div>
         <div id="result-list" class="result-list"></div>
         <p id="result-wait" class="hint center"></p>
         <p id="result-tip" class="result-tip hidden"></p>
@@ -282,7 +298,7 @@
       </div>
       <div class="av-layout">
         <div class="av-preview-wrap">
-          <canvas id="av-preview" class="av-preview" aria-label="Sua bonequinha"></canvas>
+          <div id="mini-preview"></div><canvas id="av-preview" class="av-preview" aria-label="Sua bonequinha"></canvas>
           <p id="av-msg" class="hint center"></p>
         </div>
         <div class="av-closet">
@@ -291,6 +307,7 @@
             <button class="av-tab" role="tab" id="av-tab-roupa" aria-controls="av-panel" data-tab="roupa" aria-selected="false" tabindex="-1">👗 Roupa</button>
             <button class="av-tab" role="tab" id="av-tab-rosto" aria-controls="av-panel" data-tab="rosto" aria-selected="false" tabindex="-1">😊 Rosto</button>
             <button class="av-tab" role="tab" id="av-tab-enfeite" aria-controls="av-panel" data-tab="enfeite" aria-selected="false" tabindex="-1">🎀 Enfeite</button>
+            <button class="av-tab" role="tab" id="av-tab-show" aria-controls="av-panel" data-tab="show" aria-selected="false" tabindex="-1">🛍️ Loja e show</button>
           </div>
           <div id="av-panel" class="av-panel" role="tabpanel" aria-labelledby="av-tab-cabelo"></div>
         </div>

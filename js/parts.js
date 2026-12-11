@@ -6,8 +6,7 @@ export const ALL = -1;
 // preserva qualquer alfabeto (latino, japonês, coreano, chinês, cirílico, grego…)
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 
-export function assignParts(lines, mode, playerCount) {
-  if (mode === 'together' || playerCount < 2) return lines.map(() => ALL);
+export function chorusFlags(lines) {
 
   // linhas que se repetem na música (provavelmente refrão)
   // Object.create(null): palavras como "constructor" ou "toString" não colidem com o protótipo
@@ -16,6 +15,12 @@ export function assignParts(lines, mode, playerCount) {
   keys.forEach((k) => { if (k) count[k] = (count[k] || 0) + 1; });
   const rep = keys.map((k) => !!k && count[k] >= 2);
 
+  return rep;
+}
+
+export function assignParts(lines, mode, playerCount) {
+  if (mode === 'together' || playerCount < 2) return lines.map(() => ALL);
+  const rep = chorusFlags(lines);
   // 1) agrupa primeiro em estrofes naturais (pausa > 3s ou entra/sai do refrão)
   const sections = [];
   let cur = [];

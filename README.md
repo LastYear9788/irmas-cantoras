@@ -29,6 +29,19 @@ Pronto. O app acha a letra sozinho, divide quem canta o quê e dá a nota no fin
 - **Revezamento**: cada uma canta um pedaço; refrão é de todas.
 - **Juntas**: todas cantam tudo ao mesmo tempo.
 
+### Duelo de poderes e show
+
+A dona da sala pode marcar **Duelo de poderes** com pelo menos duas cantoras. Escolha a amiga na lista e clique num poder. Cada uma começa com duas cargas, ganha outra a cada 800 pontos e espera 5 segundos entre usos. Cada ataque dura 3,5 segundos. Há mais um segundo de proteção depois dele.
+
+- 🦑 Lula cobre a letra com tinta, 🌀 Terremoto sacode a frase e 🙃 Mundo invertido vira a linha de cabeça para baixo.
+- 👻 Fantasma esconde palavras alternadas e 💋 Beijo cobre a letra de beijos.
+- 🐿️ Esquilo afina a voz no retorno de **Me ouvir** e altera a apresentação da letra. Use fones. A gravação e a análise da voz continuam com o som original.
+- 🛡️ Escudo bloqueia o próximo ataque. 🪞 Espelho devolve o ataque uma vez. Cada defesa vale por até 8 segundos e substitui a anterior.
+
+As bonequinhas dançam nas linhas repetidas, desmaiam depois de dois “Ops” seguidos e comemoram a vitória. Nas pausas de pelo menos 5 segundos entre o fim de uma linha e o início da próxima, clique na pose pedida. Cada acerto vale uma medalha na disputa de poses, separada da nota. Cada participante pode ativar o som da plateia no lobby.
+
+Em **Montar minha bonequinha → Loja e show**, escolha o microfone e a comemoração. Cada rodada com nota positiva rende 5 moedas mais uma por mil pontos. O saldo e as compras ficam neste navegador. Equipamentos comprados ficam no provador. Quem cria a sala escolhe um dos seus palcos para todas.
+
 ### Como é a nota (0 a 10.000)
 Cada linha da sua vez vale uma parte da nota:
 - **💨 Fôlego**: quanto da linha você cantou. Respirar entre as sílabas e no fim da frase não tira ponto. Ele multiplica o resto: cantar metade da linha, mesmo perfeito, vale metade.
@@ -52,7 +65,7 @@ Site estático, sem build: HTML + CSS + JavaScript puro.
 - `js/theme.js` / `js/bubbles.js` / `js/liquid.js`: visual Novo (bolhas + vidro líquido), Clássico e Modo leve automático.
 - `js/a11y.js`: foco e navegação por teclado nos modais.
 - `tests/run.mjs`: testes automáticos da nota, detector, letras, partes e intermediário (`node tests/run.mjs`).
-- `js/avatar.js` + `js/three.min.js` (three.js r128, MIT): bonequinha 3D de cada jogadora, montada com formas simples e sombreado de desenho. Provador no lobby ("🎀 Montar minha bonequinha"); canta junto seguindo volume, nota e vogal da letra. Fica mais simples no modo leve e desliga sozinha na música se o PC engasgar.
+- `js/avatar.js` + `js/three.min.js` (three.js r128, MIT): bonequinha 3D de cada jogadora, montada com formas simples e sombreado de desenho. Provador no lobby ("🎀 Montar minha bonequinha"); canta junto seguindo volume, nota e vogal da letra. Fica mais simples no modo leve e passa para 2D se o PC engasgar ou não tiver WebGL.
 - `js/singlog.js`: relatório técnico da cantoria (salvo no IndexedDB; botão "📋 Baixar relatório" no resultado e na calibração).
   Pra ler um relatório: `node tools/analisar-relatorio.mjs arquivo.json`.
 - `js/app.js`: telas e fluxo.

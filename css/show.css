@@ -1,0 +1,98 @@
+/* Cenários estáticos atrás do palco 3D. */
+#screen-game { isolation:isolate; gap:12px }
+#screen-game[data-venue]::before {
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+}
+#screen-game[data-venue="bar"]::before {
+  background:repeating-radial-gradient(ellipse at 50% 0,#ffbd570d 0 28px,transparent 29px 60px),
+    linear-gradient(180deg,#301328cc,#8b3d53aa 76%,#381f28 76%,#221129);
+}
+#screen-game[data-venue="arena"]::before {
+  background:conic-gradient(from 150deg at 15% 0,#9fefff4a 0 18deg,transparent 19deg),
+    conic-gradient(from 190deg at 85% 0,#ffafe947 0 20deg,transparent 21deg),
+    radial-gradient(circle,#ffeead80 1px,transparent 2px) 0 0/24px 20px,
+    linear-gradient(#111033,#391d68 70%,#111033);
+}
+#screen-game[data-venue="bath"]::before {
+  background:linear-gradient(#fff2 2px,transparent 2px) 0 0/64px 64px,
+    linear-gradient(90deg,#fff2 2px,transparent 2px) 0 0/64px 64px,linear-gradient(#116783,#114265);
+}
+#screen-game[data-venue="wedding"]::before {
+  background:radial-gradient(ellipse at center,transparent 55%,#ffcbea66 56% 57%,transparent 58%),
+    linear-gradient(135deg,#6d365e,#442247 48%,#a04d6a);
+}
+#crowd[data-kind="miss"]:not(:empty)::after { content:"🍅"; display:inline-block; animation:tomato .75s ease-out both }
+@keyframes tomato { from { transform:translate(60px,0) scale(.6) } 70% { transform:translate(-75px,-120px) scale(2) } to { transform:translate(-85px,-108px) scale(2.5); opacity:0 } }
+@media(prefers-reduced-motion:reduce) { #crowd[data-kind="miss"]:not(:empty)::after { animation:none } }
+body.playing .toast { pointer-events:none; bottom:auto; top:8px }
+#show-controls { text-align:center; max-width:100%; position:relative }
+#powers:not([hidden]),#spells { display:flex; gap:5px; align-items:center; justify-content:center; flex-wrap:wrap }
+#powers:not([hidden]),#poses:not([hidden]) { background:#201338e6; padding:5px 10px; border-radius:20px; border:1px solid #ffffff38 }
+.show-select,#show-controls button { color:white; border:1px solid #ffffff30; border-radius:14px; background:#433961; font:inherit; padding:6px 10px; cursor:pointer }
+#show-controls button { background:#ffffff10; font-size:18px; min-width:35px; padding:5px }
+#show-controls button:hover:enabled { background:#974f88 }
+#show-controls button:disabled,.av-chip:disabled,.show-select:disabled { opacity:.55; cursor:default }
+#energy { color:#ffe894; font-weight:700; font-size:14px }
+#rival { max-width:140px; font-size:14px }
+#poses button { font-size:14px; margin:2px }
+#crowd { height:24px; line-height:24px; font-weight:700; text-shadow:0 2px 4px #241232; pointer-events:none }
+#crowd:not(:empty)::before { content:"🙋🏾 🙌 🙋🏻‍♀️  "; }
+#crowd:not(:empty)::after { content:"  🙋🏽‍♀️ 🙌 🙋🏼"; }
+#screen-game[data-venue="bar"] #crowd:empty::before { content:"🍹  •  Bar de esquina  •  🍸" }
+#screen-game[data-venue="bath"] #crowd:empty::before { content:"🫧  •  Show no chuveiro  •  🛁" }
+#screen-game[data-venue="arena"] #crowd:empty::before { content:"🏟️  •  Casa lotada  •  📣" }
+#screen-game[data-venue="wedding"] #crowd:empty::before { content:"💐  •  Viva o amor  •  💍" }
+#encore { text-align:center }
+#winner { width:150px; height:128px; vertical-align:middle }
+#prize { color:#ffebac; font-weight:700 }
+[data-fx="flip"] #ly-cur { transform:rotate(180deg) }
+[data-fx="ghost"] .ly-word:nth-child(odd) { opacity:0 }
+[data-fx="chip"] #ly-cur { letter-spacing:.09em }
+[data-fx="shake"] #ly-cur { animation:tremor .16s infinite alternate }
+@keyframes tremor { from { transform:translate(-6px,-2px) } to { transform:translate(6px,3px) } }
+.lyrics-card[data-fx]::after { position:absolute; inset:0; pointer-events:none; display:grid; place-items:center; z-index:2 }
+[data-fx="ink"]::after {
+  content:""; background:radial-gradient(ellipse 18% 22% at 45% 51%,#191029 93%,transparent),
+    radial-gradient(circle at 62% 40%,#191029 5%,transparent 5.4%),radial-gradient(circle at 28% 60%,#191029 4%,transparent 4.4%);
+}
+[data-fx="kiss"]::after { content:"💋  💋  💋"; font-size:clamp(38px,6vw,78px); transform:rotate(-12deg); text-shadow:70px 60px #ffabc240,-70px -60px #ffabc240 }
+[data-fx="chip"]::after { content:"🐿️"; font-size:60px; justify-items:start }
+@media(prefers-reduced-motion:reduce) {
+  [data-fx="shake"] #ly-cur { animation:none; transform:skew(-14deg) }
+  [data-fx="flip"] #ly-cur { transition:none }
+}
+@media(max-height:800px) {
+  #screen-game { padding-block:12px; gap:7px }
+  #screen-game .lyrics-card { padding-block:18px }
+  #screen-game .game-center { gap:8px }
+}
+@media(max-width:760px) {
+  #crowd:not(:empty)::before,#crowd:not(:empty)::after { content:"" }
+  #crowd { font-size:13px }
+  #spells { gap:2px }
+  #spells button { padding:3px; min-width:28px }
+}
+
+#av-preview[hidden],#mini-preview:empty { display:none }
+#minis { display:flex; justify-content:center; gap:8px }
+.mini-doll { width:48px; margin:auto; transform-origin:50% 90% }
+#minis .mini-doll { margin:0 }
+#mini-preview .mini-doll { width:85%; max-width:230px }
+#mini-winner .mini-doll { width:95px }
+.mini-doll svg { overflow:visible; display:block; width:100% }
+.mini-doll .arm { transform-origin:13px 78px }
+.mini-doll[data-mode="star"] .arm { transform:rotate(-35deg) }
+.mini-doll[data-mode="arms"] .arm,.mini-doll[data-mode="diva"] g:first-child .arm { transform:rotate(-110deg) }
+.mini-doll[data-mode="diva"] { transform:rotate(-14deg) }
+.mini-doll[data-mode="sing"] .mouth { ry:5px }
+.mini-doll.faint { transform:translateX(25%) rotate(-72deg); animation:none!important }
+@media(prefers-reduced-motion:no-preference) {
+  .mini-doll[data-mode="dance"] { animation:mini-dance .45s steps(5) infinite alternate }
+  .mini-doll[data-mode="win"] { animation:mini-hop .55s ease 6 }
+  .mini-doll[data-mode="win"][data-win="bow"] { animation-name:mini-bow }
+  .mini-doll[data-mode="win"][data-win="spin"] { animation-name:mini-spin }
+}
+@keyframes mini-dance { from { transform:rotate(-10deg) } to { transform:rotate(10deg) } }
+@keyframes mini-hop { 50% { transform:translateY(-12%) } }
+@keyframes mini-bow { 50% { transform:scaleY(.75) rotate(12deg) } }
+@keyframes mini-spin { 50% { transform:scaleX(-1) } }

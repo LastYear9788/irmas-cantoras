@@ -1,5 +1,5 @@
 // Câmera (opcional): tira fotos pequenas durante a música. Nada é guardado — só fica na memória.
-import { mediaUnavailableMsg } from './mic.js?v=23';
+import { mediaUnavailableMsg } from './mic.js?v=26';
 
 let stream = null;
 let video = null;       // vídeo "invisível" usado pra tirar as fotos
