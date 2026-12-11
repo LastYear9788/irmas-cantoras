@@ -3,7 +3,7 @@ import { net, MAX_PLAYERS } from './net.js?v=26';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
 import { MiniStage } from './mini.js?v=26';
-import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=26';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=27';
 import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
 import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
@@ -850,6 +850,7 @@ function startRound() {
    JOGO
    ============================================================ */
 net.on('start', async (msg) => {
+  $('power-guide').close();
   if (!state.song) return;
   closeCalibration();
   closeAvatarModal();

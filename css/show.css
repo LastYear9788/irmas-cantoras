@@ -96,3 +96,69 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 @keyframes mini-hop { 50% { transform:translateY(-12%) } }
 @keyframes mini-bow { 50% { transform:scaleY(.75) rotate(12deg) } }
 @keyframes mini-spin { 50% { transform:scaleX(-1) } }
+
+/* Controles do show */
+.show-heading,.show-row,#power-guide header { display:flex; align-items:center; justify-content:space-between }
+.show-heading { margin-bottom:-6px }
+.show-heading .label { margin:0 }
+.guide-link { display:flex; align-items:center; gap:6px; padding:6px 0 6px 8px; font-size:13px; font-weight:650; color:#ffe0f2; background:none; border:0; cursor:pointer }
+.guide-link span { font-size:21px; line-height:14px; transition:transform .16s }
+.guide-link:hover span { transform:translateX(3px) }
+.show-settings { background:linear-gradient(110deg,#190e361f,#180c3738); border:1px solid #ffffff30; border-radius:20px; padding:0 15px }
+.show-row { gap:12px; min-height:60px; padding:10px 0; font-size:15px; font-weight:600; cursor:pointer }
+.show-row + .show-row { border-top:1px solid #ffffff24 }
+.show-row svg { width:20px; flex:none; fill:none; stroke:#ffd2e9; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+.show-row:first-child svg { stroke:#ffdd90; fill:#ffdd9033 }
+.show-row:last-child svg { stroke:#bde3ff }
+.show-row > span:first-of-type { flex:1 }
+.show-row small { display:block; color:#ffffffbc; font-size:12px; margin-top:2px; font-weight:400 }
+.show-row input { appearance:none; flex:none; width:44px; height:25px; padding:3px; border:1px solid #ffffff59; border-radius:24px; background:#170b364d; cursor:pointer; transition:background .18s }
+.show-row input::before { content:""; display:block; width:17px; height:17px; background:white; border-radius:50%; box-shadow:0 2px 5px #1a0a3959; transition:transform .22s var(--spring) }
+.show-row input:checked { background:linear-gradient(115deg,#ff569e,#b06aff) }
+.show-row input:checked::before { transform:translateX(19px) }
+.show-row:has(:disabled),.show-row :disabled { cursor:default }
+.show-row :disabled { opacity:.72 }
+.show-row :focus-visible,.guide-link:focus-visible,#power-guide button:focus-visible { outline:2px solid white; outline-offset:3px }
+.venue-field { position:relative; width:49%; max-width:174px }
+.venue-field::after { content:""; position:absolute; right:14px; top:42%; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); pointer-events:none }
+#venue { appearance:none; cursor:pointer; border:1px solid var(--glass-border); border-radius:13px; background:#ffffff10; width:100%; padding:8px 27px 8px 11px; font-size:14px; text-overflow:ellipsis }
+#venue option { background:#342456; color:white }
+#venue option:disabled { color:#c6bdd8 }
+#venue:hover:enabled,.show-row input:hover:enabled { border-color:#ffffffad }
+#power-guide {
+  margin:auto; max-height:88dvh; width:min(540px,94vw); padding:22px 26px 26px;
+  background:linear-gradient(140deg,#492659,#271d4b 58%,#1b2753); color:white;
+  border:1px solid #ffffff45; border-radius:26px; box-shadow:0 24px 85px #13051db3;
+  scrollbar-width:thin; scrollbar-color:#ffffff55 transparent; overscroll-behavior:contain;
+}
+#power-guide::backdrop { background:#09051bbd }
+#power-guide header { margin-bottom:10px }
+#power-guide h2 { font-size:24px; letter-spacing:-.03em }
+#power-guide button { width:34px; height:34px; border-radius:50%; background:#ffffff13; border:1px solid #ffffff40; cursor:pointer }
+#power-guide button:hover { background:#ffffff31 }
+#power-guide p { color:#ffffffce; font-size:14px; line-height:1.42 }
+#power-guide h3 { margin:18px 0 4px; font-size:16px; color:#ffbfdf }
+#power-guide h3:last-of-type { color:#b9dcff }
+#attack-list,#defense-list { display:grid; grid-template-columns:1fr 1fr; gap:14px 18px; padding-top:14px; margin-top:10px; border-top:1px solid #ffffff26 }
+#power-guide [id$="-list"] > div { display:flex; align-items:flex-start; gap:9px; font-size:14px }
+#power-guide [id$="-list"] span { font-size:22px }
+#power-guide [id$="-list"] p { font-size:13px; margin-top:2px }
+#show-controls [data-guide] { font-size:15px; font-weight:700; border-radius:50%; width:32px; height:32px; min-width:32px; color:#ffddf0; background:#ffffff17 }
+#powers { position:relative }
+#power-tip { position:absolute; bottom:calc(100% + 7px); z-index:6; width:min(365px,90vw); background:#281940; color:#ffffffdf; border:1px solid #ffffff42; padding:10px 14px; border-radius:15px; font-size:13px; line-height:1.45; pointer-events:none }
+#power-tip strong { display:block; color:white; font-size:14px }
+@media(max-width:500px) {
+  #attack-list,#defense-list { grid-template-columns:1fr }
+  #power-guide { padding:18px }
+  .show-row { gap:8px; font-size:14px }
+  .show-settings { padding:0 11px }
+  .show-row svg { width:17px }
+  #venue { font-size:13px; padding-left:7px }
+}
+@media(max-width:350px) {
+  .show-row:last-child { flex-wrap:wrap }
+  .venue-field { width:100%; max-width:none }
+}
+@media(prefers-reduced-motion:reduce) {
+  .show-row input::before,.guide-link span { transition:none }
+}

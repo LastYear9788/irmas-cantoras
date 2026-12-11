@@ -4,6 +4,17 @@ export const powers = {
   chip: '🐿️ Esquilo', ghost: '👻 Fantasma', kiss: '💋 Beijo',
   shield: '🛡️ Escudo', mirror: '🪞 Espelho'
 };
+const descriptions = {
+  ink: 'Cobre parte da letra com tinta.',
+  shake: 'Faz a linha atual tremer.',
+  flip: 'Vira a linha de cabeça para baixo.',
+  chip: 'Separa as letras. Com “Me ouvir” ligado, a adversária ouve a própria voz mais aguda.',
+  ghost: 'Oculta palavras alternadas da linha atual.',
+  kiss: 'Espalha beijos por cima da letra.',
+  shield: 'Bloqueia o ataque sem atingir ninguém.',
+  mirror: 'Devolve o ataque para quem lançou.'
+};
+const defense = key => key === 'shield' || key === 'mirror';
 export const poses = { star: '⭐ Estrela', diva: '💃 Diva', arms: '🙌 Braços' };
 export const venues = { classic: '🎤 Estúdio', bar: '🍹 Bar de esquina', arena: '🏟️ Estádio', bath: '🛁 Banheiro', wedding: '💐 Casamento' };
 export const stock = [
@@ -17,7 +28,7 @@ export const newPlayer = () => ({ used:0, ready:0, guard:'', until:0, safe:0, hi
 export function resolve(players, a, b, key, now, score) {
   const p = players[a];
   if (!p || typeof key!=='string' || !Object.hasOwn(powers,key) || p.ready > now || charges(p,score)<1) return;
-  const defend = key === 'shield' || key === 'mirror';
+  const defend = defense(key);
   if (defend) {
     b = a;
     p.guard = key;
@@ -53,6 +64,26 @@ const $ = id => document.getElementById(id);
 export function showController(net,state,mic,toast) {
   const card = document.querySelector('.lyrics-card');
   let timer, crowdTimer;
+  const guide=$('power-guide'), tip=$('power-tip');
+  for (const [key,label] of Object.entries(powers)) {
+    const row=document.createElement('div');
+    const [icon,...name]=label.split(' ');
+    row.innerHTML=`<span aria-hidden="true">${icon}</span><div><strong>${name.join(' ')}</strong><p>${descriptions[key]}</p></div>`;
+    row.id='guide-'+key;
+    $(defense(key)?'defense-list':'attack-list').append(row);
+  }
+  for (const button of document.querySelectorAll('[data-guide]')) {
+    button.onclick=()=>{
+      tip.hidden=true;
+      guide.showModal();
+      guide.scrollTop=0;
+    };
+  }
+  guide.querySelector('button').onclick=()=>guide.close();
+  guide.onclick=e=>{
+    const r=guide.getBoundingClientRect();
+    if (e.target===guide && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) guide.close();
+  };
   function clearEffect() {
     clearTimeout(timer);
     delete card.dataset.fx;
@@ -144,14 +175,28 @@ export function showController(net,state,mic,toast) {
     $('powers').hidden=!g.duel || g.myIndex<0;
     $('rival').replaceChildren();
     g.players.forEach((p,i)=>{ if (i!==g.myIndex) $('rival').add(new Option(p.name,i)); });
+    tip.hidden=true;
     $('spells').replaceChildren();
     for (const [key,label] of Object.entries(powers)) {
       const btn=document.createElement('button');
       btn.textContent=label.split(' ')[0];
-      btn.title=label;
+      btn.type='button';
+      btn.setAttribute('aria-describedby','guide-'+key);
+      const hint=()=>{
+        if (guide.open) return;
+        tip.innerHTML=`<strong>${label} · ${defense(key)?'até 8 s':'3,5 s'}</strong> ${descriptions[key]}`;
+        tip.hidden=false;
+      };
+      btn.onpointerenter=e=>{ if (e.pointerType==='mouse') hint(); };
+      btn.onfocus=()=>{ if (btn.matches(':focus-visible')) hint(); };
+      btn.onpointerleave=btn.onblur=()=>{ tip.hidden=true; };
+      btn.onkeydown=e=>{ if (e.key==='Escape') tip.hidden=true; };
       btn.setAttribute('aria-label',label);
       btn.disabled=true;
-      btn.onclick=()=>net.broadcast({type:'cast',round:g.round,key,b:Number($('rival').value)});
+      btn.onclick=()=>{
+        tip.hidden=true;
+        net.broadcast({type:'cast',round:g.round,key,b:Number($('rival').value)});
+      };
       $('spells').append(btn);
     }
     $('encore').hidden=true;
@@ -187,6 +232,8 @@ export function showController(net,state,mic,toast) {
     }
   }
   function stop() {
+    guide.close();
+    tip.hidden=true;
     clearEffect();
     clearTimeout(crowdTimer);
   }
