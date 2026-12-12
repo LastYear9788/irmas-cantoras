@@ -456,51 +456,19 @@ export class AvatarStage {
     this.figs.forEach((f) => { f.rig.root.position.x = f.slot * 14; });
   }
 
-  /**
-   * Quadradinho de cada uma na tela (px): eu à esquerda do cartão da letra, a 2ª à direita,
-   * a 3ª e a 4ª um pouco atrás e menores. Sem espaço do lado da letra: cantos de baixo.
-   */
-  rects() {
-    const W = this.canvas.clientWidth, Hs = this.canvas.clientHeight;
-    let h = Math.max(200, Math.min(420, Hs * 0.36)), w = h * 0.72;
-    const a = this.anchor ? this.anchor() : null;
-    const card = a && a.card, right = Math.min(W, (a && a.right) || W);   // right: até onde dá (painel de emojis)
-    let lx, rx, bottom;
-    // cabe do lado da letra? (encolhe um pouco se precisar, mas não muito)
-    const fit = card && card.width > 0 ? Math.min(w, card.left - 12, right - card.right - 12) : 0;
-    if (fit >= 115) {
-      w = fit; h = w / 0.72;
-      lx = card.left - w - 6; rx = card.right + 6; bottom = Math.min(Hs - 70, card.bottom + h * 0.1);
-    } else {
-      lx = 12; rx = right - w - 8; bottom = Hs - 66;
+  // Cada viewport é limpo antes do desenho. Nunca sobrepor dois viewports.
+  placed(now) {
+    if (!this.rectsCache || now-this.rectsAt>200 || now<this.rectsAt) {
+      this.rectsAt=now;
+      const a=this.anchor();
+      this.rectsCache=stageRects(this.canvas.clientWidth,this.canvas.clientHeight,a,this.figs.length);
     }
-    return this.figs.map((f) => {
-      const side = f.slot % 2 === 0 ? -1 : 1, back = f.slot >= 2;
-      const k = back ? 0.8 : 1, ww = w * k, hh = h * k;
-      let x = side < 0 ? lx : rx;
-      if (back) x += side < 0 ? -ww * 0.62 : w - ww + ww * 0.62;
-      x = Math.max(0, Math.min(right - ww, x));
-      return { x: Math.round(x), y: Math.round(Math.max(4, bottom - hh)), w: Math.round(ww), h: Math.round(hh), side };
-    });
-  }
-
-  /**
-   * rects() mede a página (getBoundingClientRect força o navegador a recalcular o layout):
-   * mede no máximo ~5x/s, e a altura vai deslizando — quando a letra quebra em 2 linhas
-   * as bonequinhas descem suavemente em vez de dar um pulo.
-   */
-  placed(now, dt) {
-    if (!this.rectsCache || this.rectsCache.length !== this.figs.length || now - this.rectsAt > 200 || now < this.rectsAt) {
-      this.rectsCache = this.rects(); this.rectsAt = now;
-    }
-    const ys = this.shownY && this.shownY.length === this.rectsCache.length ? this.shownY : null;
-    this.shownY = this.rectsCache.map((r, i) => (ys && Math.abs(ys[i] - r.y) < 400 ? ys[i] + (r.y - ys[i]) * Math.min(1, dt * 10) : r.y));
-    return this.rectsCache.map((r, i) => ({ ...r, y: Math.round(this.shownY[i]) }));
+    return this.rectsCache;
   }
 
   /** list = [{ cfg, slot, color }] na ordem das jogadoras (índice = índice da jogadora) */
   setPlayers(list) {
-    this.rectsCache = null; this.shownY = null;
+    this.rectsCache = null;
     this.figs.forEach((f) => this.drop(f));
     this.figs = list.map((p) => this.makeFig(p));
     this.layout();
@@ -570,11 +538,11 @@ export class AvatarStage {
     const fps = this.mode === 'game' ? (this.lite ? 20 : 30) : (this.lite ? 30 : 60);
     if (raw < 1 / (fps + 2)) return;
     // palco escondido (janela estreita: o CSS some com as bonequinhas): não gasta placa de vídeo à toa
-    if (this.mode === 'game' && !this.canvas.clientWidth) { this.last = now; this.shownY = null; return; }
+    if (this.mode === 'game' && !this.canvas.clientWidth) { this.last = now; return; }
     const t0 = performance.now();
     const dt = Math.min(0.05, raw); this.last = now;
     const t = now / 1000;
-    const R = this.mode === 'game' ? this.placed(now, dt) : null;
+    const R = this.mode === 'game' ? this.placed(now) : null;
     if (R) R.forEach((r, i) => { const f = this.figs[i]; f.side = r.side; f.sx = r.x + r.w / 2; f.rig.root.rotation.y = -r.side * 0.32; });
     // pra onde olha quem não está cantando: pra quem está
     const singerX = this.figs.filter((f) => f.in.singing).map((f) => (R ? f.sx : f.rig.root.position.x));
@@ -591,7 +559,7 @@ export class AvatarStage {
         rr.setViewport(r.x, vy, r.w, r.h); rr.setScissor(r.x, vy, r.w, r.h);
         rr.clear();
         const fx = this.figs[i].rig.root.position.x;
-        cam.aspect = r.w / r.h; cam.position.set(fx, 2.05, 7.9); cam.lookAt(fx, 1.82, 0); cam.updateProjectionMatrix();
+        cam.aspect = r.w / r.h; cam.position.set(fx, 2.15, 9.4); cam.lookAt(fx, 1.95, 0); cam.updateProjectionMatrix();
         rr.render(this.scene, cam);
       });
       rr.setScissorTest(false);
@@ -704,4 +672,27 @@ function hexA(hex, a) {
   const n = parseInt(String(hex).replace('#', ''), 16);
   if (!Number.isFinite(n)) return `rgba(120,40,100,${a})`;
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// Escolhe a disposição que dá mais espaço a cada bonequinha, nas margens da letra.
+export function stageRects(width,height,{card,top,bottom},count) {
+  const margin = Math.floor(Math.min(card.left,width-card.right));
+  const room = Math.max(1,margin-10);
+  const y0 = Math.max(0,Math.min(height-1,Math.ceil(top)));
+  const span = Math.max(1,Math.min(height,Math.floor(bottom))-y0);
+  const rows = count>2 ? 2 : 1;
+  const horizontal = rows===2 && room>=span;
+  const size = Math.max(1,Math.floor(Math.min(400,room/(horizontal?rows:1),span/(horizontal?1:rows))));
+  const columns = horizontal ? 2 : 1;
+  return Array.from({length:count},(_,i)=>{
+    const side = i%2 ? 1 : -1;
+    const pair = i%2+2<count;
+    const outer = i>=2;
+    const across = pair ? columns : 1;
+    const down = pair && !horizontal ? 2 : 1;
+    const inset = Math.floor((margin-size*across)/2) + (across===2 && !outer ? size : 0);
+    const x = side<0 ? inset : width-inset-size;
+    const y = y0 + Math.floor((span-size*down)/2) + (down===2 && !outer ? size : 0);
+    return {x,y,w:size,h:size,side};
+  });
 }

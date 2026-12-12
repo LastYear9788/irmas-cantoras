@@ -6,7 +6,7 @@
   <title>Irmãs Cantoras</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
   <link rel="stylesheet" href="css/glass.css?v=25">
-  <link rel="stylesheet" href="css/show.css?v=28">
+  <link rel="stylesheet" href="css/show.css?v=30">
   <script src="js/peerjs.min.js?v=1.5.4"></script>
   <script>
     // (navegador com cookies/armazenamento bloqueado: localStorage dá erro, então tudo vai dentro de try)
@@ -20,7 +20,7 @@
         document.documentElement.classList.add('lite');
     } catch (e) { /* ok */ }
   </script>
-  <script type="module" src="js/app.js?v=29"></script>
+  <script type="module" src="js/app.js?v=30"></script>
   <script type="module" src="js/theme.js?v=23"></script>
 </head>
 <body>
@@ -234,11 +234,20 @@
 
       <div id="show-controls">
         <div id="minis"></div>
+        <div id="power-notice" role="status"></div>
         <div id="crowd" role="status"></div>
         <div id="powers" hidden>
-          <select id="rival" class="show-select" aria-label="Escolher adversária"></select>
-          <span id="energy"></span><div id="spells"></div>
-          <button type="button" data-guide aria-label="Guia de poderes" aria-haspopup="dialog">?</button>
+          <div class="power-bar">
+            <div class="targets" role="group" aria-label="Escolher alvo">
+              <span>Alvo</span><div id="rival"></div>
+            </div>
+            <span id="energy" role="status" title="Cada poder usa 1 carga. Ganhe outra a cada 800 pontos."></span>
+            <button type="button" data-guide aria-label="Guia de poderes" aria-haspopup="dialog">Guia <b>?</b></button>
+          </div>
+          <div class="power-groups">
+            <div class="attack-group"><h3>Ataque</h3><div id="spells"></div></div>
+            <div class="guard-group"><h3>Defesa pessoal</h3><div id="guards"></div></div>
+          </div>
           <div id="power-tip" role="tooltip" hidden></div>
         </div>
       </div>
@@ -255,14 +264,13 @@
         <button id="btn-hear" class="btn btn-small" title="Escutar sua própria voz no fone enquanto canta">🎧 Me ouvir</button>
         <button id="btn-mute" class="btn btn-small" title="Cantar sem a música (só no seu PC)">🔊 Música ligada</button>
         <button id="btn-end" class="btn btn-small">Encerrar</button>
-      </div>
-
-      <div class="glass pill react-pill" title="Mande uma reação pras amigas">
+        <div class="glass pill react-pill" title="Mande uma reação pras amigas">
         <button class="react" data-e="👏">👏</button>
         <button class="react" data-e="😂">😂</button>
         <button class="react" data-e="🔥">🔥</button>
         <button class="react" data-e="😍">😍</button>
         <button class="react" data-e="😱">😱</button>
+        </div>
       </div>
       <div id="reactions" class="reactions" aria-hidden="true"></div>
 
@@ -414,7 +422,7 @@
     <header><h2 id="guide-title">Guia de poderes</h2><button type="button" aria-label="Fechar guia" autofocus>✕</button></header>
     <p>Comece com 2 cargas e ganhe mais uma a cada 800 pontos. Cada poder custa 1 carga. Espere 5 segundos entre usos.</p>
     <h3>Ataques · 3,5 s</h3>
-    <p>Escolha a adversária e clique no poder. Só ela vê o efeito na letra.</p>
+    <p>Selecione um nome em Alvo e clique no ataque. Só ela vê o efeito na letra.</p>
     <div id="attack-list"></div>
     <h3>Defesas · até 8 s</h3>
     <p>Protegem você do próximo ataque. Uma substitui a outra.</p>

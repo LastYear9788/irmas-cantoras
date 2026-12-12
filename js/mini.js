@@ -1,4 +1,4 @@
-import { sanitizeAvatar } from './avatar.js?v=28';
+import { sanitizeAvatar } from './avatar.js?v=30';
 
 // Sem WebGL. Só atualiza o SVG ao trocar de look ou linha.
 export class MiniStage {

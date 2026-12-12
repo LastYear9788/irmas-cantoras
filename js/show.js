@@ -60,9 +60,9 @@ export function purchase(wallet,id) {
 export const reward = score => score>0 ? 5+Math.floor(score/1000) : 0;
 
 const $ = id => document.getElementById(id);
-export function showController(net,state,mic,toast) {
+export function showController(net,state,mic,colorOf) {
   const card = document.querySelector('.lyrics-card');
-  let timer, crowdTimer;
+  let timer, crowdTimer, noticeTimer;
   const guide=$('power-guide'), tip=$('power-tip');
   for (const [key,label] of Object.entries(powers)) {
     const row=document.createElement('div');
@@ -88,6 +88,11 @@ export function showController(net,state,mic,toast) {
     delete card.dataset.fx;
     mic.squirrel(false);
   }
+  function notice(text) {
+    clearTimeout(noticeTimer);
+    $('power-notice').textContent=text;
+    noticeTimer=setTimeout(()=>{ $('power-notice').textContent=''; },2600);
+  }
   function crowd(text,kind='') {
     $('crowd').dataset.kind=kind;
     if ($('audience-sound').checked && kind) mic.cheer(kind);
@@ -99,13 +104,21 @@ export function showController(net,state,mic,toast) {
     const g=state.game;
     if (g && !g.finished && g.round===msg.round) return g;
   }
+  function selectTarget(g,i) {
+    g.target=i;
+    for (const btn of $('rival').children) {
+      btn.setAttribute('aria-pressed',String(Number(btn.value)===i));
+    }
+  }
   net.on('players',()=>{
     const g=state.game;
     if (!g?.duel || g.finished) return;
-    for (const option of [...$('rival').options]) {
-      if (!net.players.some(p=>p.id===g.players[option.value].id)) option.remove();
+    const list=$('rival');
+    for (const btn of [...list.children]) {
+      if (!net.players.some(p=>p.id===g.players[btn.value].id)) btn.remove();
     }
-    if (!$('rival').options.length) $('powers').hidden=true;
+    if (!list.children.length) $('powers').hidden=true;
+    else if (!list.querySelector('[aria-pressed="true"]')) selectTarget(g,Number(list.firstElementChild.value));
   });
   net.on('cast', msg=>{
     const g=game(msg);
@@ -117,7 +130,7 @@ export function showController(net,state,mic,toast) {
     else if (a>=0) net.broadcast({type:'busy',round:g.round,a});
   });
   net.on('busy',msg=>{
-    if (game(msg)?.myIndex===msg.a) toast('Espere um instante. Nenhuma carga foi gasta.');
+    if (game(msg)?.myIndex===msg.a) notice('Aguarde um instante. Você manteve a carga.');
   });
   net.on('spell',msg=>{
     const g=game(msg);
@@ -129,7 +142,7 @@ export function showController(net,state,mic,toast) {
     if (block) g.party[b].until=0;
     const name=i=>g.players[i].name;
     const action=block ? powers[block]+' de '+name(b)+(victim===a?' devolveu!':' bloqueou!') : a===b?'': ' → '+name(b);
-    toast(name(a)+' • '+powers[key]+' '+action,2600);
+    notice(name(a)+' • '+powers[key]+' '+action);
     if (victim>=0 && victim===g.myIndex) {
       clearEffect();
       card.dataset.fx=key;
@@ -145,12 +158,31 @@ export function showController(net,state,mic,toast) {
     delete $('crowd').dataset.kind;
     $('powers').hidden=!g.duel || g.myIndex<0;
     $('rival').replaceChildren();
-    g.players.forEach((p,i)=>{ if (i!==g.myIndex) $('rival').add(new Option(p.name,i)); });
+    g.players.forEach((p,i)=>{
+      if (i===g.myIndex) return;
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.value=i;
+      btn.title=p.name;
+      btn.style.setProperty('--player',colorOf(i));
+      const name=document.createElement('span');
+      name.textContent=p.name;
+      btn.append(name);
+      btn.onclick=()=>selectTarget(g,i);
+      $('rival').append(btn);
+      if (g.target===undefined) g.target=i;
+    });
+    selectTarget(g,g.target);
     tip.hidden=true;
     $('spells').replaceChildren();
+    $('guards').replaceChildren();
+    g.powerButtons=[];
     for (const [key,label] of Object.entries(powers)) {
       const btn=document.createElement('button');
-      btn.textContent=label.split(' ')[0];
+      const [icon,...words]=label.split(' ');
+      const caption=key==='flip'?'Inverter':words.join(' ');
+      btn.innerHTML=`<span aria-hidden="true">${icon}</span>${caption}`;
+      btn.dataset.power=key;
       btn.type='button';
       btn.setAttribute('aria-describedby','guide-'+key);
       const hint=()=>{
@@ -162,13 +194,14 @@ export function showController(net,state,mic,toast) {
       btn.onfocus=()=>{ if (btn.matches(':focus-visible')) hint(); };
       btn.onpointerleave=btn.onblur=()=>{ tip.hidden=true; };
       btn.onkeydown=e=>{ if (e.key==='Escape') tip.hidden=true; };
-      btn.setAttribute('aria-label',label);
+      btn.setAttribute('aria-label',caption);
       btn.disabled=true;
       btn.onclick=()=>{
         tip.hidden=true;
-        net.broadcast({type:'cast',round:g.round,key,b:Number($('rival').value)});
+        net.broadcast({type:'cast',round:g.round,key,b:g.target});
       };
-      $('spells').append(btn);
+      $(defense(key)?'guards':'spells').append(btn);
+      g.powerButtons.push(btn);
     }
     $('encore').hidden=true;
   }
@@ -179,16 +212,24 @@ export function showController(net,state,mic,toast) {
     g.nextHud=performance.now()+200;
     const now=net.hostNow(), n=charges(me,state.live[net.myId]);
     const seconds=Math.ceil((me.ready-now)/1000);
-    const guard=me.until>now ? powers[me.guard].split(' ')[0]+Math.ceil((me.until-now)/1000)+'s' : '';
-    const label='⚡'+n+(seconds>0?' · '+seconds+'s':'')+guard;
+    const guard=me.until>now ? me.guard : '';
+    const points=800-((state.live[net.myId]||0)%800);
+    const label=seconds>0 ? 'Recarga em '+seconds+' s' : n>0 ? '⚡ '+n+(n===1?' carga':' cargas') : 'Faltam '+points+' pts';
     if ($('energy').textContent!==label) $('energy').textContent=label;
-    for (const b of $('spells').children) {
+    for (const b of g.powerButtons) {
+      if (defense(b.dataset.power)) {
+        const time=b.dataset.power===guard ? Math.ceil((me.until-now)/1000)+' s' : '';
+        if (time && b.dataset.time!==time) b.dataset.time=time;
+        if (!time && b.dataset.time) delete b.dataset.time;
+      }
       const disabled=seconds>0 || n<1;
       if (b.disabled!==disabled) b.disabled=disabled;
     }
   }
   function stop() {
     guide.close();
+    clearTimeout(noticeTimer);
+    $('power-notice').textContent='';
     tip.hidden=true;
     clearEffect();
     clearTimeout(crowdTimer);

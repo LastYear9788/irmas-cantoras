@@ -2,8 +2,8 @@
 import { net, MAX_PLAYERS } from './net.js?v=29';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
-import { MiniStage } from './mini.js?v=28';
-import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=28';
+import { MiniStage } from './mini.js?v=30';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=30';
 import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
 import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
@@ -11,7 +11,7 @@ import { cam } from './cam.js?v=26';
 import { initCalibration, isCalibrationOpen, closeCalibration, renderBadges, stopCalHear } from './calibrate.js?v=26';
 import { createLog, saveLog, lastLog, downloadLog } from './singlog.js?v=23';
 import { trapFocus, releaseFocus } from './a11y.js?v=23';
-import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=28';
+import { AV_OPTIONS, sanitizeAvatar, randomAvatar, loadMyAvatar, saveMyAvatar, avatarsEnabled, setAvatarsEnabled, vowelAt, loadThree, AvatarStage } from './avatar.js?v=30';
 
 const COLORS = ['#ff5fa2', '#4fb3ff', '#ffd166', '#7cf29a'];
 const ALL_COLOR = '#b388ff';
@@ -737,7 +737,7 @@ function songCard(id, title, status, cls) {
   $('song-status').className = 'song-status ' + cls;
 }
 
-const concert = showController(net,state,mic,toast);
+const concert = showController(net,state,mic,colorOf);
 const wallet = loadWallet();
 function saveWallet() {
   try { localStorage.setItem('ic-show', JSON.stringify(wallet)); }
@@ -1121,7 +1121,16 @@ async function setupAvatars(g) {
   const canvas = $('av-layer');
   canvas.classList.remove('hidden');
   try {
-    if (!avStage) { avStage = new AvatarStage(canvas, { mode: 'game', lite: isLite() }); avStage.setAnchor(() => ({ card: document.querySelector('.lyrics-card').getBoundingClientRect(), right: document.querySelector('.react-pill').getBoundingClientRect().left - 6 })); }
+    if (!avStage) {
+      avStage = new AvatarStage(canvas, { mode: 'game', lite: isLite() });
+      const lyrics = document.querySelector('.lyrics-card');
+      avStage.setAnchor(() => ({
+        card: lyrics.getBoundingClientRect(),
+        top: $('scoreboard').getBoundingClientRect().bottom + 4,
+        bottom: $('show-controls').getBoundingClientRect().top - 4
+      }));
+    }
+    $('screen-game').classList.add('with-stage');
     avStage.setLite(isLite());
     avStage.resize();
   } catch (e) { canvas.classList.add('hidden'); avStage = null; return miniGame(g); }
@@ -1163,12 +1172,18 @@ function avatarGuard(g) {
   }
 }
 function stopAvatars(g) {
+  $('screen-game').classList.remove('with-stage');
   if (g?.av?.stage.mini) g.av.stage.clear();
   if (g) g.av = null;
   $('av-layer').classList.add('hidden');
   if (avStage) avStage.clear();
 }
-addEventListener('resize', () => { if (avStage && state.game && state.game.av) avStage.resize(); });
+addEventListener('resize', () => {
+  const g=state.game;
+  if (!g?.av || g.av.stage.mini) return;
+  if (innerWidth<=760) miniGame(g);
+  else avStage.resize();
+});
 new MutationObserver(() => { if (avStage && isLite()) avStage.setLite(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
 /** 25x por segundo: o que cada bonequinha faz (minha voz daqui; das outras, pela rede) */

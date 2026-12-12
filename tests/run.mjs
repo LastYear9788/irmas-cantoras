@@ -8,7 +8,7 @@ import { extractVideoId } from '../js/youtube.js';
 import proxyWorker from '../proxy/worker.js';
 import { cleanName } from '../js/net.js';
 import { createLog, analyze } from '../js/singlog.js';
-import { sanitizeAvatar, randomAvatar, vowelAt, AV_DEFAULT } from '../js/avatar.js';
+import { stageRects, sanitizeAvatar, randomAvatar, vowelAt, AV_DEFAULT } from '../js/avatar.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -356,6 +356,22 @@ console.log('\nMicrofone mudo x microfone com filtro');
 }
 
 console.log('\nBonequinha');
+test('palco reserva áreas separadas para até quatro bonequinhas', () => {
+  for (const [w,h] of [[761,600],[1280,720],[1536,864],[2560,1080]]) {
+    const left=Math.max(w*.19,(w-920)/2);
+    for (const n of [1,2,3,4]) {
+      const areas=stageRects(w,h,{card:{left,right:w-left},top:67,bottom:h-243},n);
+      assert(areas.length===n);
+      areas.forEach(({x,y,w:size,h:height},i)=>{
+        assert(x>=0 && x+size<=w && y>=67 && y+height<=h-243);
+        assert(x+size<=left || x>=w-left);
+        for (const r of areas.slice(0,i)) {
+          assert(x+size<=r.x || r.x+r.w<=x || y+height<=r.y || r.y+r.h<=y,'sobreposição');
+        }
+      });
+    }
+  }
+});
 test('novas roupas, asas, vitória e chapéus só aceitam opções da loja', () => {
   const a = sanitizeAvatar({ outfit:'disco', wings:'angel', victory:'bow', hat:'alien', micColor:'red' });
   assert(a.outfit==='disco' && a.wings==='angel' && a.victory==='bow' && a.hat==='alien' && a.micColor==='#ffffff');
