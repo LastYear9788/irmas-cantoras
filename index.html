@@ -6,7 +6,7 @@
   <title>Irmãs Cantoras</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
   <link rel="stylesheet" href="css/glass.css?v=25">
-  <link rel="stylesheet" href="css/show.css?v=30">
+  <link rel="stylesheet" href="css/show.css?v=31">
   <script src="js/peerjs.min.js?v=1.5.4"></script>
   <script>
     // (navegador com cookies/armazenamento bloqueado: localStorage dá erro, então tudo vai dentro de try)
@@ -20,7 +20,7 @@
         document.documentElement.classList.add('lite');
     } catch (e) { /* ok */ }
   </script>
-  <script type="module" src="js/app.js?v=30"></script>
+  <script type="module" src="js/app.js?v=31"></script>
   <script type="module" src="js/theme.js?v=23"></script>
 </head>
 <body>
@@ -184,7 +184,7 @@
           <div class="show-settings">
             <label class="show-row">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>
-              <span>Duelo de poderes<small>A partir de 2 pessoas</small></span>
+              <span>Duelo de poderes<small>Automático por combo · a partir de 2 pessoas</small></span>
               <input type="checkbox" role="switch" id="powers-on" aria-label="Duelo de poderes">
             </label>
             <label class="show-row">
@@ -238,17 +238,15 @@
         <div id="crowd" role="status"></div>
         <div id="powers" hidden>
           <div class="power-bar">
-            <div class="targets" role="group" aria-label="Escolher alvo">
-              <span>Alvo</span><div id="rival"></div>
+            <div id="combo-hud" class="combo-hud" role="status" title="3 linhas boas seguidas (Bom, Ótimo ou Perfeito) disparam um ataque automático.">
+              <span class="combo-label">Combo</span>
+              <span id="combo-pips" class="combo-pips" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span id="combo-text" class="combo-text">0/3</span>
             </div>
-            <span id="energy" role="status" title="Cada poder usa 1 carga. Ganhe outra a cada 800 pontos."></span>
+            <span id="guard-badge" class="guard-badge" role="status"></span>
+            <span id="incoming-badge" class="incoming-badge" role="status" hidden></span>
             <button type="button" data-guide aria-label="Guia de poderes" aria-haspopup="dialog">Guia <b>?</b></button>
           </div>
-          <div class="power-groups">
-            <div class="attack-group"><h3>Ataque</h3><div id="spells"></div></div>
-            <div class="guard-group"><h3>Defesa pessoal</h3><div id="guards"></div></div>
-          </div>
-          <div id="power-tip" role="tooltip" hidden></div>
         </div>
       </div>
       <div class="game-bottom">
@@ -420,12 +418,12 @@
 
   <dialog id="power-guide" aria-labelledby="guide-title">
     <header><h2 id="guide-title">Guia de poderes</h2><button type="button" aria-label="Fechar guia" autofocus>✕</button></header>
-    <p>Comece com 2 cargas e ganhe mais uma a cada 800 pontos. Cada poder custa 1 carga. Espere 5 segundos entre usos.</p>
-    <h3>Ataques · 3,5 s</h3>
-    <p>Selecione um nome em Alvo e clique no ataque. Só ela vê o efeito na letra.</p>
+    <p>Tudo é automático conforme você canta — foco total na voz, sem precisar clicar em nada.</p>
+    <h3>Ataques automáticos · 3,5 s</h3>
+    <p>Acerte 3 linhas seguidas (👍 Bom, 🔥 Ótimo ou ✨ Perfeito) para disparar um ataque aleatório em quem está cantando agora ou liderando o placar. Um 😬 Ops zera o combo. Se a adversária estiver descansando, o efeito fica armado para a próxima linha dela.</p>
     <div id="attack-list"></div>
-    <h3>Defesas · até 8 s</h3>
-    <p>Protegem você do próximo ataque. Uma substitui a outra.</p>
+    <h3>Defesas automáticas</h3>
+    <p>Uma linha ✨ Perfeito garante 🛡️ Escudo até bloquear um ataque. Outro ✨ Perfeito com escudo ativo vira 🪞 Espelho, que devolve o ataque para quem lançou!</p>
     <div id="defense-list"></div>
   </dialog>
   <div id="toast" class="toast glass"></div>

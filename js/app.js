@@ -3,7 +3,7 @@ import { net, MAX_PLAYERS } from './net.js?v=29';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
 import { MiniStage } from './mini.js?v=30';
-import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=30';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=31';
 import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
 import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
@@ -1035,6 +1035,8 @@ function gameLoop(round) {
   if (!g.started) return;
 
   const { lt, k, active } = lyricPos(g);
+  g.active = active;
+  g.lt = lt;
   const lines = g.lines;
   if (active >= 0) setLyrics(active, k, (lt - lines[active].t) / (lines[active].end - lines[active].t));
   else setLyrics(-1, k);
@@ -1060,6 +1062,7 @@ function scoreLoop(round) {
 
     const { lt, active } = lyricPos(g);
     g.active = active;
+    g.lt = lt;
     const m = mic.read();
     const playing = yt.isPlaying();
     if (playing) { g.sawPlaying = true; g.scorer.frame(active, lt, m, dt); cameraFrame(g, active, lt, m); }
@@ -1514,6 +1517,7 @@ function rateLine(g, i) {
     if (weak[0] < 0.7) tip = weak[1];
   }
   avatarReact(g, cls === 'perfect' ? 'perfect' : cls === 'miss' ? 'miss' : cls === 'ok' ? '' : 'good');
+  concert.onLine(g, i, cls);
   const el = $('line-rate');
   el.className = 'line-rate ' + cls;
   el.innerHTML = `<b>${label}</b> <span class="pts">+${r.points.toLocaleString('pt-BR')}</span>${tip ? `<small>${esc(tip)}</small>` : ''}`;
@@ -1710,6 +1714,7 @@ function renderScoreboard() {
     <div class="glass score-pill" id="pill-${i}" style="--c:${colorOf(i)}">
       <span class="dot" style="color:${colorOf(i)}"></span>
       <span class="pname">${esc(p.name)}${p.id === net.myId ? ' <span class="hint">(você)</span>' : ''}</span>
+      <span class="pguard" id="pguard-${i}" aria-hidden="true"></span>
       <span class="pscore" id="pscore-${i}">0</span>
     </div>`).join('');
   updateScores(g.active ?? -1);   // redesenhou (alguém saiu, mudou "pronta"…): não volta pra 0

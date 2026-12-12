@@ -1,7 +1,7 @@
 // Testes automáticos (sem navegador). Rodar com:  node tests/run.mjs
 import { Scorer, syllables } from '../js/score.js';
 import { detectPitch, VoiceGate, SignalWatch, fftSizeFor, decimationFor, detectPitchDecimated } from '../js/pitch.js';
-import { charges, newPlayer, resolve, reward, purchase, powers } from '../js/show.js';
+import { newPlayer, resolveLine, fireAttack, pickTarget, pickAttack, nextLineDelay, reward, purchase, powers, ATTACKS, COMBO_NEED, COOLDOWN_MS, SAFE_MS, GUARD_COOLDOWN_MS } from '../js/show.js';
 import { assignParts, chorusFlags, ALL } from '../js/parts.js';
 import { parseLRC, buildQueries, normName, findLyrics, findLyricVersions } from '../js/lyrics.js';
 import { extractVideoId } from '../js/youtube.js';
@@ -385,26 +385,64 @@ test('loja não duplica compras nem deixa o saldo negativo', () => {
 test('refrão para dança também no modo juntas', () => {
   assert(chorusFlags([{text:'Ô lá'},{text:'Solo'},{text:'O la!'}]).join()==='true,false,true');
 });
-test('ataques exigem alvo válido, intervalo e cargas', () => {
-  const p=[newPlayer(),newPlayer()];
-  for (const key of ['xyz','constructor',null,['ink']]) assert(!resolve(p,0,1,key,0,0));
-  assert(!resolve(p,0,0,'ink',0,0) && !resolve(p,0,3,'kiss',0,0));
-  assert(resolve(p,0,1,'ink',0,0).victim===1 && !resolve(p,0,1,'kiss',4999,0));
-  assert(resolve(p,0,1,'kiss',5000,0).victim===1 && !resolve(p,0,1,'ghost',10000,799));
-  assert(charges(p[0],800)===1 && resolve(p,0,1,'ghost',10000,800).victim===1);
+test('combo automático dispara após 3 linhas boas, respeita intervalo e não repete poder', () => {
+  const p = [newPlayer(), newPlayer()];
+  for (const bad of ['xyz', 'constructor', null, 123]) assert(!resolveLine(p, 0, bad, { now: 0 }));
+  assert(!resolveLine(p, 0, 'good', { now: 1000 }).attack && p[0].combo === 1);
+  assert(!resolveLine(p, 0, 'ok', { now: 2000 }).attack && p[0].combo === 1);
+  assert(!resolveLine(p, 0, 'miss', { now: 3000 }).attack && p[0].combo === 0);
+  resolveLine(p, 0, 'good', { now: 4000 });
+  resolveLine(p, 0, 'great', { now: 5000 });
+  const r1 = resolveLine(p, 0, 'good', { now: 6000, rand: () => 0 });
+  assert(r1.attack && r1.attack.victim === 1 && ATTACKS.includes(r1.attack.key), JSON.stringify(r1));
+  assert(p[0].combo === 0 && p[0].ready === 6000 + COOLDOWN_MS && p[1].safe === 6000 + SAFE_MS);
+  // enche de novo antes do intervalo acabar: segura a carga (3/3) e dispara assim que liberar
+  for (let k = 0; k < COMBO_NEED; k++) resolveLine(p, 0, 'great', { now: 7000 + k * 500, rand: () => 0 });
+  assert(p[0].combo === COMBO_NEED && !fireAttack(p, 0, { now: 6000 + COOLDOWN_MS - 1, rand: () => 0 }));
+  const r2 = fireAttack(p, 0, { now: 6000 + Math.max(COOLDOWN_MS, SAFE_MS), rand: () => 0 });
+  assert(r2 && r2.victim === 1 && r2.key !== r1.attack.key, 'repetiu poder: ' + r2?.key);
+  assert(pickAttack('ink', () => 0) !== 'ink');
 });
-test('escudo bloqueia, espelho devolve uma vez e defesa expira', () => {
-  for (const key of Object.keys(powers).slice(0,6)) {
-    const p=[newPlayer(),newPlayer(),newPlayer()];
-    resolve(p,1,0,'mirror',0,0);
-    assert(resolve(p,0,1,key,100,0).victim===0);
-    assert(!resolve(p,2,0,key,200,0));
-    assert(resolve(p,2,1,key,200,0).victim===1);
-    resolve(p,1,0,'shield',5000,0);
-    assert(resolve(p,0,1,key,6000,0).victim===-1);
-    resolve(p,1,0,'shield',10000,800);
-    assert(resolve(p,2,1,key,18000,0).victim===1);
-  }
+test('linha perfeita dá escudo, outra vira espelho, e defesa tem recarga após uso', () => {
+  const p = [newPlayer(), newPlayer(), newPlayer()];
+  const g1 = resolveLine(p, 1, 'perfect', { now: 1000 });
+  assert(g1.guardEvent === 'shield' && p[1].guard === 'shield');
+  const g2 = resolveLine(p, 1, 'perfect', { now: 2000 });
+  assert(g2.guardEvent === 'mirror' && p[1].guard === 'mirror');
+  // jogadora 0 completa combo contra 1 (espelho devolve pra 0!)
+  p[0].combo = COMBO_NEED - 1;
+  const mirrored = resolveLine(p, 0, 'great', { now: 3000, scores: [500, 900, 100], rand: () => 0.2 });
+  assert(mirrored.attack && mirrored.attack.b === 1 && mirrored.attack.block === 'mirror' && mirrored.attack.victim === 0);
+  assert(p[1].guard === '' && p[1].guardReady === 3000 + GUARD_COOLDOWN_MS);
+  // durante a recarga da defesa, perfeito não dá novo escudo; depois da recarga, volta a dar
+  assert(resolveLine(p, 1, 'perfect', { now: 4000 }).guardEvent === '' && p[1].guard === '');
+  const g3 = resolveLine(p, 1, 'perfect', { now: 3000 + GUARD_COOLDOWN_MS });
+  assert(g3.guardEvent === 'shield' && p[1].guard === 'shield');
+  // escudo bloqueia ataque sem atingir ninguém
+  p[2].combo = COMBO_NEED - 1;
+  const blocked = resolveLine(p, 2, 'good', { now: 3000 + GUARD_COOLDOWN_MS + 100, scores: [100, 900, 500] });
+  assert(blocked.attack && blocked.attack.b === 1 && blocked.attack.block === 'shield' && blocked.attack.victim === -1);
+});
+test('alvo automático escolhe quem está cantando no revezamento, a líder no juntas e arma para próxima linha', () => {
+  const song = [
+    { t: 0, end: 4, text: 'a' },
+    { t: 5, end: 9, text: 'b' },
+    { t: 10, end: 14, text: 'c' },
+  ];
+  const who = [0, 1, 2];
+  const p = [newPlayer(), newPlayer(), newPlayer()];
+  // revezamento: linha 1 é da jogadora 1, mesmo com jogadora 2 liderando o placar -> mira em 1 (no palco agora)
+  assert(pickTarget(p, 0, { now: 0, mode: 'turns', who, lines: song, active: 1, lt: 6, scores: [100, 200, 900] }) === 1);
+  // juntas: mira na líder (2), ignorando desconectadas
+  assert(pickTarget(p, 0, { now: 0, mode: 'together', who: [-1, -1, -1], lines: song, active: 1, lt: 6, scores: [100, 200, 900] }) === 2);
+  assert(pickTarget(p, 0, { now: 0, mode: 'together', connected: [true, true, false], scores: [100, 200, 900] }) === 1);
+  // jogadora 0 já passou da sua única linha -> não deve ser alvo no fim da música
+  assert(nextLineDelay(0, { who, lines: song, active: 1, lt: 6 }) === Infinity);
+  assert(pickTarget(p, 1, { now: 0, mode: 'turns', who, lines: song, active: 1, lt: 6, scores: [9999, 100, 50] }) === 2);
+  // atacando alguém que só canta daqui a 4s -> marca armed=true e estende proteção (safe) até depois da linha dela
+  p[0].combo = COMBO_NEED;
+  const armed = fireAttack(p, 0, { now: 1000, mode: 'turns', who, lines: song, active: 0, lt: 1, scores: [100, 200, 900] });
+  assert(armed && armed.victim === 2 && armed.armed === true && p[2].safe === 1000 + 9000 + SAFE_MS, JSON.stringify({ armed, safe: p[2].safe }));
 });
 test('visual que chega pela rede só aceita opções conhecidas', () => {
   const c = sanitizeAvatar({ hair: '<img onerror=x>', hairColor: 'red;}', outfit: 'moletom', main: '#ffffff', blush: 'sim', extra: 1 });

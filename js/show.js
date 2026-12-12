@@ -1,9 +1,18 @@
-// Regras resolvidas pela dona. Um único efeito e uma defesa por jogadora.
+// Regras do duelo automático resolvidas pela dona da sala.
+// Sem cliques durante a música: combos de linhas boas disparam ataques, e linhas Perfeitas dão defesa.
 export const powers = {
   ink: '🦑 Lula', shake: '🌀 Terremoto', flip: '🙃 Mundo invertido',
   chip: '🐿️ Esquilo', ghost: '👻 Fantasma', kiss: '💋 Beijo',
   shield: '🛡️ Escudo', mirror: '🪞 Espelho'
 };
+export const ATTACKS = ['ink', 'shake', 'flip', 'chip', 'ghost', 'kiss'];
+export const COMBO_NEED = 3;
+export const ATTACK_MS = 3500;
+export const COOLDOWN_MS = 9000;
+export const SAFE_MS = 9000;
+export const GUARD_COOLDOWN_MS = 15000;
+
+const VALID_GRADES = new Set(['perfect', 'great', 'good', 'ok', 'miss']);
 const descriptions = {
   ink: 'Cobre parte da letra com tinta.',
   shake: 'Faz a linha atual tremer.',
@@ -11,8 +20,8 @@ const descriptions = {
   chip: 'Separa as letras. Com “Me ouvir” ligado, a adversária ouve a própria voz mais aguda.',
   ghost: 'Oculta palavras alternadas da linha atual.',
   kiss: 'Espalha beijos por cima da letra.',
-  shield: 'Bloqueia o ataque sem atingir ninguém.',
-  mirror: 'Devolve o ataque para quem lançou.'
+  shield: 'Ganha com 1 linha ✨ Perfeito. Bloqueia o próximo ataque.',
+  mirror: 'Outro ✨ Perfeito com escudo ativo vira Espelho e devolve o ataque!'
 };
 const defense = key => key === 'shield' || key === 'mirror';
 export const venues = { classic: '🎤 Estúdio', bar: '🍹 Bar de esquina', arena: '🏟️ Estádio', bath: '🛁 Banheiro', wedding: '💐 Casamento' };
@@ -22,25 +31,108 @@ export const stock = [
   ['hat','egg','🍳 Ovo frito',10], ['hat','alien','👽 Antenas',15],
   ...Object.entries(venues).slice(1).map(([id,label],i) => ['venue',id,label,[15,40,10,30][i]])
 ];
-export const charges = (p, score) => 2 + Math.floor((score || 0)/800) - p.used;
-export const newPlayer = () => ({ used:0, ready:0, guard:'', until:0, safe:0 });
-export function resolve(players, a, b, key, now, score) {
+
+export const newPlayer = () => ({ combo:0, guard:'', guardReady:0, ready:0, safe:0, lastKey:'', lastHit:0 });
+const snapshot = p => ({ combo:p.combo, guard:p.guard, guardReady:p.guardReady, ready:p.ready, safe:p.safe });
+const ownsLine = (w, i) => w === -1 || w === i;
+
+/** Quanto tempo (ms) até a próxima linha útil da jogadora i (0 = cantando agora, Infinity = sem linhas restantes) */
+export function nextLineDelay(i, { who, lines, active = -1, lt = 0 } = {}) {
+  if (!lines?.length || !who?.length) return 0;
+  if (active >= 0 && lines[active] && ownsLine(who[active], i)) {
+    const rem = lines[active].end - lt;
+    const nextMine = active + 1 < lines.length && ownsLine(who[active + 1], i) && lines[active + 1].t - lines[active].end < 1.5;
+    if (rem >= 0.8 || nextMine) return 0;
+  }
+  const start = active >= 0 ? active + 1 : 0;
+  for (let j = start; j < lines.length; j++) {
+    if (ownsLine(who[j], i) && lines[j].end > lt) return Math.max(0, (lines[j].t - lt) * 1000);
+  }
+  return Infinity;
+}
+
+/** Escolhe o alvo automático: quem está solando agora (Revezamento) ou a líder disponível (Juntas/pausa) */
+export function pickTarget(players, a, opts = {}) {
+  const { now = 0, connected = null, scores = [], who = null, active = -1, mode = 'turns' } = opts;
+  const eligible = [];
+  for (let i = 0; i < players.length; i++) {
+    if (i === a || !players[i]) continue;
+    if (connected && !connected[i]) continue;
+    if (players[i].safe > now) continue;
+    const delay = nextLineDelay(i, opts);
+    if (!Number.isFinite(delay)) continue;
+    eligible.push({ i, delay, score: scores[i] || 0, lastHit: players[i].lastHit || 0 });
+  }
+  if (!eligible.length) return -1;
+  if (mode === 'turns' && active >= 0 && who && who[active] >= 0 && who[active] !== a) {
+    const onStage = eligible.find(x => x.i === who[active] && x.delay === 0);
+    if (onStage) return onStage.i;
+  }
+  eligible.sort((x, y) => (y.score - x.score) || (x.lastHit - y.lastHit) || (x.delay - y.delay) || (x.i - y.i));
+  return eligible[0].i;
+}
+
+export function pickAttack(lastKey = '', rand = Math.random) {
+  const pool = ATTACKS.filter(k => k !== lastKey);
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rand() * pool.length)));
+  return pool[idx];
+}
+
+/** Tenta disparar um ataque automático quando o combo de `a` está cheio e o intervalo terminou */
+export function fireAttack(players, a, opts = {}) {
+  const now = opts.now || 0;
   const p = players[a];
-  if (!p || typeof key!=='string' || !Object.hasOwn(powers,key) || p.ready > now || charges(p,score)<1) return;
-  const defend = defense(key);
-  if (defend) {
-    b = a;
-    p.guard = key;
-    p.until = now+8000;
-  } else if (!Number.isInteger(b) || !players[b] || a===b || players[b].safe>now) return;
-  p.used++;
-  p.ready = now+5000;
+  if (!p || p.combo < COMBO_NEED || p.ready > now) return null;
+  const b = pickTarget(players, a, opts);
+  if (b < 0) return null;
+  const key = pickAttack(p.lastKey, opts.rand);
+  p.combo = 0;
+  p.ready = now + COOLDOWN_MS;
+  p.lastKey = key;
   const target = players[b];
-  const block = !defend && target.until>now ? target.guard : '';
-  if (block) { target.guard=''; target.until=0; }
-  const victim = defend || block==='shield' ? -1 : block==='mirror' ? a : b;
-  if (victim>=0) players[victim].safe=now+4500;
-  return {a,b,key,victim,block,used:p.used,ready:p.ready,until:p.until};
+  const block = target.guard || '';
+  if (block) {
+    target.guard = '';
+    target.guardReady = now + GUARD_COOLDOWN_MS;
+  }
+  const victim = block === 'shield' ? -1 : block === 'mirror' ? a : b;
+  let armed = false;
+  if (victim >= 0) {
+    const rawDelay = nextLineDelay(victim, opts);
+    const delayMs = Number.isFinite(rawDelay) ? Math.min(rawDelay, 25000) : 0;
+    armed = delayMs > 0;
+    players[victim].safe = now + delayMs + SAFE_MS;
+    players[victim].lastHit = now;
+  }
+  return { a, b, key, victim, block, armed };
+}
+
+/** Processa o resultado de uma linha cantada por `a` (combo, defesa automática e disparo) */
+export function resolveLine(players, a, grade, opts = {}) {
+  const now = opts.now || 0;
+  const p = players[a];
+  if (!p || typeof grade !== 'string' || !VALID_GRADES.has(grade)) return null;
+  let guardEvent = '';
+  if (grade === 'miss') {
+    if (p.combo < COMBO_NEED) p.combo = 0;
+  } else if (grade === 'good' || grade === 'great' || grade === 'perfect') {
+    p.combo = Math.min(COMBO_NEED, p.combo + 1);
+    if (grade === 'perfect') {
+      if (!p.guard && p.guardReady <= now) {
+        p.guard = 'shield';
+        guardEvent = 'shield';
+      } else if (p.guard === 'shield') {
+        p.guard = 'mirror';
+        guardEvent = 'mirror';
+      }
+    }
+  }
+  const attack = p.combo >= COMBO_NEED ? fireAttack(players, a, opts) : null;
+  return {
+    a, grade, guardEvent, attack,
+    aState: snapshot(p),
+    bState: attack ? snapshot(players[attack.b]) : null,
+  };
 }
 
 export function loadWallet() {
@@ -62,8 +154,8 @@ export const reward = score => score>0 ? 5+Math.floor(score/1000) : 0;
 const $ = id => document.getElementById(id);
 export function showController(net,state,mic,colorOf) {
   const card = document.querySelector('.lyrics-card');
-  let timer, crowdTimer, noticeTimer;
-  const guide=$('power-guide'), tip=$('power-tip');
+  let timer, crowdTimer, noticeTimer, activeFx = '';
+  const guide=$('power-guide');
   for (const [key,label] of Object.entries(powers)) {
     const row=document.createElement('div');
     const [icon,...name]=label.split(' ');
@@ -73,7 +165,6 @@ export function showController(net,state,mic,colorOf) {
   }
   for (const button of document.querySelectorAll('[data-guide]')) {
     button.onclick=()=>{
-      tip.hidden=true;
       guide.showModal();
       guide.scrollTop=0;
     };
@@ -85,13 +176,39 @@ export function showController(net,state,mic,colorOf) {
   };
   function clearEffect() {
     clearTimeout(timer);
+    activeFx='';
     delete card.dataset.fx;
     mic.squirrel(false);
+  }
+  function clearArmed(g) {
+    if (g) g.pendingFx=null;
+    delete card.dataset.armed;
+  }
+  function applyEffect(g, key) {
+    clearArmed(g);
+    clearEffect();
+    activeFx=key;
+    card.dataset.fx=key;
+    if (key==='chip') mic.squirrel(true);
+    timer=setTimeout(()=>{
+      clearEffect();
+      if (state.game===g && !g.finished) renderHud(g);
+    }, ATTACK_MS);
+    renderHud(g);
+  }
+  function isSingingNow(g, strict = true) {
+    const i = g.active;
+    if (!(i >= 0) || !g.lines?.[i]) return false;
+    if (!ownsLine(g.who[i], g.myIndex)) return false;
+    if (!strict) return true;
+    const rem = g.lines[i].end - (g.lt || 0);
+    const nextMine = i + 1 < g.lines.length && ownsLine(g.who[i + 1], g.myIndex) && g.lines[i + 1].t - g.lines[i].end < 1.5;
+    return rem >= 0.8 || nextMine;
   }
   function notice(text) {
     clearTimeout(noticeTimer);
     $('power-notice').textContent=text;
-    noticeTimer=setTimeout(()=>{ $('power-notice').textContent=''; },2600);
+    noticeTimer=setTimeout(()=>{ $('power-notice').textContent=''; },3200);
   }
   function crowd(text,kind='') {
     $('crowd').dataset.kind=kind;
@@ -104,135 +221,188 @@ export function showController(net,state,mic,colorOf) {
     const g=state.game;
     if (g && !g.finished && g.round===msg.round) return g;
   }
-  function selectTarget(g,i) {
-    g.target=i;
-    for (const btn of $('rival').children) {
-      btn.setAttribute('aria-pressed',String(Number(btn.value)===i));
+  function buildOpts(g, now) {
+    return {
+      now,
+      connected: g.players.map(p => net.players.some(x => x.id === p.id)),
+      scores: g.players.map(p => state.live[p.id] || 0),
+      who: g.who,
+      lines: g.lines,
+      active: g.active ?? -1,
+      lt: g.lt ?? 0,
+      mode: state.mode,
+    };
+  }
+  function syncScoreboardGuards(g) {
+    g.players.forEach((_, i) => {
+      const el = $('pguard-' + i);
+      if (!el) return;
+      const guard = g.party[i]?.guard || '';
+      const icon = guard === 'shield' ? '🛡️' : guard === 'mirror' ? '🪞' : '';
+      if (el.textContent !== icon) {
+        el.textContent = icon;
+        el.title = guard ? powers[guard] : '';
+      }
+    });
+  }
+  function pulseCombo() {
+    const el = $('combo-hud');
+    if (!el) return;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+  function renderHud(g) {
+    if (!g?.duel) return;
+    syncScoreboardGuards(g);
+    const me = g.party?.[g.myIndex];
+    if (!me) return;
+    const now = net.hostNow();
+    const pips = $('combo-pips');
+    if (pips) {
+      [...pips.children].forEach((dot, idx) => dot.classList.toggle('on', idx < me.combo));
+    }
+    const cd = Math.ceil((me.ready - now) / 1000);
+    const comboText = me.combo >= COMBO_NEED
+      ? (cd > 0 ? '⚡ em ' + cd + 's' : '⚡ Pronto!')
+      : cd > 0 && me.combo === 0 ? '⏳ ' + cd + 's' : `${me.combo}/${COMBO_NEED}`;
+    const cEl = $('combo-text');
+    if (cEl && cEl.textContent !== comboText) cEl.textContent = comboText;
+    const cHud = $('combo-hud');
+    if (cHud) cHud.dataset.state = me.combo >= COMBO_NEED ? 'ready' : me.combo > 0 ? 'warm' : '';
+
+    const gEl = $('guard-badge');
+    if (gEl) {
+      const gcd = Math.ceil((me.guardReady - now) / 1000);
+      const gText = me.guard ? powers[me.guard] : gcd > 0 ? '🛡️ em ' + gcd + 's' : '✨ Perfeito = 🛡️';
+      if (gEl.textContent !== gText) gEl.textContent = gText;
+      gEl.dataset.guard = me.guard || (gcd > 0 ? 'wait' : '');
+    }
+
+    const iEl = $('incoming-badge');
+    if (iEl) {
+      if (activeFx) {
+        iEl.hidden = false;
+        iEl.dataset.kind = 'active';
+        iEl.textContent = powers[activeFx] + '!';
+      } else if (g.pendingFx) {
+        iEl.hidden = false;
+        iEl.dataset.kind = 'armed';
+        iEl.textContent = '⚠️ ' + powers[g.pendingFx.key] + ' na próxima';
+      } else {
+        iEl.hidden = true;
+        iEl.textContent = '';
+        delete iEl.dataset.kind;
+      }
     }
   }
+
   net.on('players',()=>{
     const g=state.game;
     if (!g?.duel || g.finished) return;
-    const list=$('rival');
-    for (const btn of [...list.children]) {
-      if (!net.players.some(p=>p.id===g.players[btn.value].id)) btn.remove();
-    }
-    if (!list.children.length) $('powers').hidden=true;
-    else if (!list.querySelector('[aria-pressed="true"]')) selectTarget(g,Number(list.firstElementChild.value));
+    const rivals = g.players.filter((p, i) => i !== g.myIndex && net.players.some(x => x.id === p.id));
+    if (!rivals.length) $('powers').hidden=true;
   });
+
   net.on('cast', msg=>{
     const g=game(msg);
     if (!net.isHost || !g?.duel || !g.started) return;
     const a=g.players.findIndex(p=>p.id===msg.from);
-    if (a<0 || !Number.isInteger(msg.b) || !net.players.some(p=>p.id===g.players[msg.b]?.id)) return;
-    const result=resolve(g.party,a,msg.b,msg.key,net.hostNow(),state.live[msg.from]);
-    if (result) net.broadcast({type:'spell',round:g.round,...result});
-    else if (a>=0) net.broadcast({type:'busy',round:g.round,a});
+    const line=msg.line;
+    if (a<0 || !Number.isInteger(line) || line<0 || line>=g.lines.length) return;
+    if (!ownsLine(g.who[line], a) || g.seenLines[a].has(line)) return;
+    if (typeof msg.grade !== 'string' || !VALID_GRADES.has(msg.grade)) return;
+    g.seenLines[a].add(line);
+    const res = resolveLine(g.party, a, msg.grade, buildOpts(g, net.hostNow()));
+    if (res) net.broadcast({ type:'spell', round:g.round, ...res });
   });
-  net.on('busy',msg=>{
-    if (game(msg)?.myIndex===msg.a) notice('Aguarde um instante. Você manteve a carga.');
-  });
-  net.on('spell',msg=>{
+
+  net.on('spell', msg=>{
     const g=game(msg);
     if (!g?.duel) return;
-    const {a,b,key,victim,block,used,ready,until}=msg;
-    const p=g.party[a];
-    Object.assign(p,{used,ready,until});
-    if (a===b) p.guard=key;
-    if (block) g.party[b].until=0;
-    const name=i=>g.players[i].name;
-    const action=block ? powers[block]+' de '+name(b)+(victim===a?' devolveu!':' bloqueou!') : a===b?'': ' → '+name(b);
-    notice(name(a)+' • '+powers[key]+' '+action);
-    if (victim>=0 && victim===g.myIndex) {
-      clearEffect();
-      card.dataset.fx=key;
-      if (key==='chip') mic.squirrel(true);
-      timer=setTimeout(clearEffect,3500);
+    const { a, guardEvent, attack, aState, bState } = msg;
+    if (g.party[a] && aState) Object.assign(g.party[a], aState);
+    if (attack && g.party[attack.b] && bState) Object.assign(g.party[attack.b], bState);
+    if (a === g.myIndex && (msg.grade === 'good' || msg.grade === 'great' || msg.grade === 'perfect' || attack)) pulseCombo();
+
+    const name = i => g.players[i]?.name || '?';
+    if (attack) {
+      const { b, key, victim, block, armed } = attack;
+      const fxName = powers[key] || '';
+      let text;
+      if (block === 'shield') text = `${name(a)} • ${fxName} — ${powers.shield} de ${name(b)} bloqueou!`;
+      else if (block === 'mirror') text = `${name(a)} • ${fxName} — ${powers.mirror} de ${name(b)} devolveu!`;
+      else text = `${name(a)} 🔥 Combo! • ${fxName} → ${name(b)}${armed ? ' (próxima linha)' : ''}`;
+      notice(text);
+
+      if (victim >= 0 && victim === g.myIndex) {
+        if (isSingingNow(g, true)) applyEffect(g, key);
+        else {
+          g.pendingFx = { key, from: a, reflected: block === 'mirror' };
+          card.dataset.armed = key;
+        }
+      }
+    } else if (guardEvent && powers[guardEvent]) {
+      notice(`${name(a)} ✨ Perfeito! • ${powers[guardEvent]}`);
     }
+    renderHud(g);
   });
+
+  function onLine(g, line, grade) {
+    if (!g?.duel || !g.started || g.finished || g.myIndex < 0) return;
+    net.broadcast({ type:'cast', round:g.round, line, grade });
+  }
+
   function start(g,msg) {
     g.duel=!!msg.duel && g.players.length>1;
     g.party=g.players.map(newPlayer);
+    g.seenLines=g.players.map(()=>new Set());
+    g.pendingFx=null;
+    g.nextHud=0;
+    clearArmed(g);
+    clearEffect();
     $('screen-game').dataset.venue=msg.venue || 'classic';
     $('crowd').textContent='';
     delete $('crowd').dataset.kind;
+    $('power-notice').textContent='';
     $('powers').hidden=!g.duel || g.myIndex<0;
-    $('rival').replaceChildren();
-    g.players.forEach((p,i)=>{
-      if (i===g.myIndex) return;
-      const btn=document.createElement('button');
-      btn.type='button';
-      btn.value=i;
-      btn.title=p.name;
-      btn.style.setProperty('--player',colorOf(i));
-      const name=document.createElement('span');
-      name.textContent=p.name;
-      btn.append(name);
-      btn.onclick=()=>selectTarget(g,i);
-      $('rival').append(btn);
-      if (g.target===undefined) g.target=i;
-    });
-    selectTarget(g,g.target);
-    tip.hidden=true;
-    $('spells').replaceChildren();
-    $('guards').replaceChildren();
-    g.powerButtons=[];
-    for (const [key,label] of Object.entries(powers)) {
-      const btn=document.createElement('button');
-      const [icon,...words]=label.split(' ');
-      const caption=key==='flip'?'Inverter':words.join(' ');
-      btn.innerHTML=`<span aria-hidden="true">${icon}</span>${caption}`;
-      btn.dataset.power=key;
-      btn.type='button';
-      btn.setAttribute('aria-describedby','guide-'+key);
-      const hint=()=>{
-        if (guide.open) return;
-        tip.innerHTML=`<strong>${label} · ${defense(key)?'até 8 s':'3,5 s'}</strong> ${descriptions[key]}`;
-        tip.hidden=false;
-      };
-      btn.onpointerenter=e=>{ if (e.pointerType==='mouse') hint(); };
-      btn.onfocus=()=>{ if (btn.matches(':focus-visible')) hint(); };
-      btn.onpointerleave=btn.onblur=()=>{ tip.hidden=true; };
-      btn.onkeydown=e=>{ if (e.key==='Escape') tip.hidden=true; };
-      btn.setAttribute('aria-label',caption);
-      btn.disabled=true;
-      btn.onclick=()=>{
-        tip.hidden=true;
-        net.broadcast({type:'cast',round:g.round,key,b:g.target});
-      };
-      $(defense(key)?'guards':'spells').append(btn);
-      g.powerButtons.push(btn);
-    }
     $('encore').hidden=true;
+    renderHud(g);
   }
+
   function tick(g) {
-    const me=g.party[g.myIndex];
-    if (!me) return;
-    if (!g.duel || performance.now()<g.nextHud) return;
-    g.nextHud=performance.now()+200;
-    const now=net.hostNow(), n=charges(me,state.live[net.myId]);
-    const seconds=Math.ceil((me.ready-now)/1000);
-    const guard=me.until>now ? me.guard : '';
-    const points=800-((state.live[net.myId]||0)%800);
-    const label=seconds>0 ? 'Recarga em '+seconds+' s' : n>0 ? '⚡ '+n+(n===1?' carga':' cargas') : 'Faltam '+points+' pts';
-    if ($('energy').textContent!==label) $('energy').textContent=label;
-    for (const b of g.powerButtons) {
-      if (defense(b.dataset.power)) {
-        const time=b.dataset.power===guard ? Math.ceil((me.until-now)/1000)+' s' : '';
-        if (time && b.dataset.time!==time) b.dataset.time=time;
-        if (!time && b.dataset.time) delete b.dataset.time;
-      }
-      const disabled=seconds>0 || n<1;
-      if (b.disabled!==disabled) b.disabled=disabled;
+    if (!g?.duel || g.finished) return;
+    if (g.pendingFx && g.myIndex >= 0 && isSingingNow(g, false)) {
+      const fx = g.pendingFx;
+      applyEffect(g, fx.key);
+      notice((fx.reflected ? '🪞 Espelho devolveu ' : '⚡ ') + powers[fx.key] + '!');
     }
+    const nowPerf = performance.now();
+    if (nowPerf < (g.nextHud || 0)) return;
+    g.nextHud = nowPerf + 250;
+    if (net.isHost && g.started) {
+      const now = net.hostNow();
+      for (let i = 0; i < g.party.length; i++) {
+        if (g.party[i].combo < COMBO_NEED || g.party[i].ready > now) continue;
+        const attack = fireAttack(g.party, i, buildOpts(g, now));
+        if (attack) {
+          net.broadcast({
+            type: 'spell', round: g.round, a: i, grade: '', guardEvent: '', attack,
+            aState: snapshot(g.party[i]), bState: snapshot(g.party[attack.b]),
+          });
+        }
+      }
+    }
+    renderHud(g);
   }
+
   function stop() {
     guide.close();
     clearTimeout(noticeTimer);
     $('power-notice').textContent='';
-    tip.hidden=true;
+    clearArmed(state.game);
     clearEffect();
     clearTimeout(crowdTimer);
   }
-  return { start,tick,stop,crowd };
+  return { start, tick, stop, crowd, onLine };
 }

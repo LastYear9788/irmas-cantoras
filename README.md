@@ -31,12 +31,13 @@ Pronto. O app acha a letra sozinho, divide quem canta o quê e dá a nota no fin
 
 ### Duelo de poderes e show
 
-A dona da sala pode marcar **Duelo de poderes** com pelo menos duas cantoras. Escolha a amiga na lista e clique num poder. Cada uma começa com duas cargas, ganha outra a cada 800 pontos e espera 5 segundos entre usos. Cada ataque dura 3,5 segundos. Há mais um segundo de proteção depois dele.
+A dona da sala pode marcar **Duelo de poderes** com pelo menos duas cantoras. Tudo acontece automaticamente conforme você canta — foco total na voz, sem precisar clicar em nada.
 
+- **Ataques automáticos (3,5 s):** acerte 3 linhas seguidas (👍 Bom, 🔥 Ótimo ou ✨ Perfeito) para disparar um ataque aleatório em quem estiver cantando agora (no Revezamento) ou liderando o placar (no Juntas). Um 😬 Ops zera o combo. Se a adversária estiver descansando ou numa pausa sem letra, o efeito fica armado para a próxima linha dela.
 - 🦑 Lula cobre a letra com tinta, 🌀 Terremoto sacode a frase e 🙃 Mundo invertido vira a linha de cabeça para baixo.
 - 👻 Fantasma esconde palavras alternadas e 💋 Beijo cobre a letra de beijos.
 - 🐿️ Esquilo afina a voz no retorno de **Me ouvir** e altera a apresentação da letra. Use fones. A gravação e a análise da voz continuam com o som original.
-- 🛡️ Escudo bloqueia o próximo ataque. 🪞 Espelho devolve o ataque uma vez. Cada defesa vale por até 8 segundos e substitui a anterior.
+- **Defesas automáticas:** uma linha ✨ Perfeito garante 🛡️ Escudo (bloqueia o próximo ataque). Outro ✨ Perfeito com escudo ativo vira 🪞 Espelho, que devolve o ataque para quem lançou. Depois de ativar uma defesa, há um breve intervalo antes de ganhar outra.
 
 As bonequinhas dançam nas linhas repetidas, desmaiam depois de dois “Ops” seguidos e comemoram a vitória. Cada participante pode ativar o som da plateia no lobby.
 
