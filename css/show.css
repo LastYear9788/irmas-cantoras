@@ -21,19 +21,9 @@
   background:radial-gradient(ellipse at center,transparent 55%,#ffcbea66 56% 57%,transparent 58%),
     linear-gradient(135deg,#6d365e,#442247 48%,#a04d6a);
 }
-#crowd[data-kind="miss"]:not(:empty)::after { content:"🍅"; display:inline-block; animation:tomato .75s ease-out both }
-@keyframes tomato { from { transform:translate(60px,0) scale(.6) } 70% { transform:translate(-75px,-120px) scale(2) } to { transform:translate(-85px,-108px) scale(2.5); opacity:0 } }
-@media(prefers-reduced-motion:reduce) { #crowd[data-kind="miss"]:not(:empty)::after { animation:none } }
 body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 #show-controls { text-align:center; max-width:100%; position:relative }
 .av-chip:disabled { opacity:.55; cursor:default }
-#crowd { height:24px; line-height:24px; font-weight:700; text-shadow:0 2px 4px #241232; pointer-events:none }
-#crowd:not(:empty)::before { content:"🙋🏾 🙌 🙋🏻‍♀️  "; }
-#crowd:not(:empty)::after { content:"  🙋🏽‍♀️ 🙌 🙋🏼"; }
-#screen-game[data-venue="bar"] #crowd:empty::before { content:"🍹  •  Bar de esquina  •  🍸" }
-#screen-game[data-venue="bath"] #crowd:empty::before { content:"🫧  •  Show no chuveiro  •  🛁" }
-#screen-game[data-venue="arena"] #crowd:empty::before { content:"🏟️  •  Casa lotada  •  📣" }
-#screen-game[data-venue="wedding"] #crowd:empty::before { content:"💐  •  Viva o amor  •  💍" }
 #encore { text-align:center }
 #winner { width:150px; height:128px; vertical-align:middle }
 #prize { color:#ffebac; font-weight:700 }
@@ -64,10 +54,6 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
   #screen-game .lyrics-card { padding-block:18px }
   #screen-game .game-center { gap:8px }
 }
-@media(max-width:760px) {
-  #crowd:not(:empty)::before,#crowd:not(:empty)::after { content:"" }
-  #crowd { font-size:13px }
-}
 
 #av-preview[hidden],#mini-preview:empty { display:none }
 #minis { display:flex; justify-content:center; gap:8px }
@@ -90,9 +76,18 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 @keyframes mini-spin { 50% { transform:scaleX(-1) } }
 
 /* Controles do show */
-.show-heading,.show-row,#power-guide header { display:flex; align-items:center; justify-content:space-between }
-.show-heading { margin-bottom:-6px }
+.show-heading,.show-links,.show-row,#power-guide header { display:flex; align-items:center; justify-content:space-between }
+.show-heading { margin-bottom:-6px; flex-wrap:wrap; gap:6px 10px }
+.show-links { gap:10px }
 .show-heading .label { margin:0 }
+.shop-link {
+  display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px;
+  font-size:12px; font-weight:700; color:#fff2c6; cursor:pointer;
+  background:linear-gradient(120deg,#ffbd572b,#ff5fa226); border:1px solid #ffd16660;
+  transition:background .16s,border-color .16s,transform .16s;
+}
+.shop-link:hover { background:linear-gradient(120deg,#ffbd5742,#ff5fa23b); border-color:#ffd166b5; transform:scale(1.03) }
+.shop-coins { font-variant-numeric:tabular-nums; opacity:.95 }
 .guide-link { display:flex; align-items:center; gap:6px; padding:6px 0 6px 8px; font-size:13px; font-weight:650; color:#ffe0f2; background:none; border:0; cursor:pointer }
 .guide-link span { font-size:21px; line-height:14px; transition:transform .16s }
 .guide-link:hover span { transform:translateX(3px) }
@@ -110,7 +105,7 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
 .show-row input:checked::before { transform:translateX(19px) }
 .show-row:has(:disabled),.show-row :disabled { cursor:default }
 .show-row :disabled { opacity:.72 }
-.show-row :focus-visible,.guide-link:focus-visible,#power-guide button:focus-visible { outline:2px solid white; outline-offset:3px }
+.show-row :focus-visible,.shop-link:focus-visible,.guide-link:focus-visible,#power-guide button:focus-visible { outline:2px solid white; outline-offset:3px }
 .venue-field { position:relative; width:49%; max-width:174px }
 .venue-field::after { content:""; position:absolute; right:14px; top:42%; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); pointer-events:none }
 #venue { appearance:none; cursor:pointer; border:1px solid var(--glass-border); border-radius:13px; background:#ffffff10; width:100%; padding:8px 27px 8px 11px; font-size:14px; text-overflow:ellipsis }
@@ -214,7 +209,6 @@ body.playing .toast { pointer-events:none; bottom:auto; top:8px }
   #screen-game .lyrics-card { padding-block:12px; gap:5px }
 }
 #power-notice:not(:empty) { font-size:14px; min-height:24px; line-height:24px; font-weight:600; text-shadow:0 1px 4px #15092b }
-#power-notice:not(:empty) + #crowd { display:none }
 @media(max-width:760px) {
   #screen-game { padding:10px 12px; gap:6px }
   #screen-game .game-center { gap:7px }

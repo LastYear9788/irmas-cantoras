@@ -41,7 +41,7 @@ A dona da sala pode marcar **Duelo de poderes** com pelo menos duas cantoras. Tu
 
 As bonequinhas dançam nas linhas repetidas, desmaiam depois de dois “Ops” seguidos e comemoram a vitória. Cada participante pode ativar o som da plateia no lobby.
 
-Em **Montar minha bonequinha → Loja e show**, escolha o microfone e a comemoração. Cada rodada com nota positiva rende 5 moedas mais uma por mil pontos. O saldo e as compras ficam neste navegador. Equipamentos comprados ficam no provador. Quem cria a sala escolhe um dos seus palcos para todas.
+No atalho **🛍️ Loja** do lobby (ou em **Montar minha bonequinha → Loja e show**), compre itens, escolha o microfone e a comemoração. Cada rodada com nota positiva rende 5 moedas mais uma por mil pontos. O saldo e as compras ficam neste navegador. Equipamentos comprados ficam no provador. Quem cria a sala escolhe um dos seus palcos para todas.
 
 ### Como é a nota (0 a 10.000)
 Cada linha da sua vez vale uma parte da nota:

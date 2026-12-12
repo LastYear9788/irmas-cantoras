@@ -154,7 +154,7 @@ export const reward = score => score>0 ? 5+Math.floor(score/1000) : 0;
 const $ = id => document.getElementById(id);
 export function showController(net,state,mic,colorOf) {
   const card = document.querySelector('.lyrics-card');
-  let timer, crowdTimer, noticeTimer, activeFx = '';
+  let timer, noticeTimer, activeFx = '';
   const guide=$('power-guide');
   for (const [key,label] of Object.entries(powers)) {
     const row=document.createElement('div');
@@ -210,12 +210,8 @@ export function showController(net,state,mic,colorOf) {
     $('power-notice').textContent=text;
     noticeTimer=setTimeout(()=>{ $('power-notice').textContent=''; },3200);
   }
-  function crowd(text,kind='') {
-    $('crowd').dataset.kind=kind;
+  function crowd(kind='') {
     if ($('audience-sound').checked && kind) mic.cheer(kind);
-    clearTimeout(crowdTimer);
-    $('crowd').textContent=text;
-    crowdTimer=setTimeout(()=>{ $('crowd').textContent=''; },2200);
   }
   function game(msg) {
     const g=state.game;
@@ -362,8 +358,6 @@ export function showController(net,state,mic,colorOf) {
     clearArmed(g);
     clearEffect();
     $('screen-game').dataset.venue=msg.venue || 'classic';
-    $('crowd').textContent='';
-    delete $('crowd').dataset.kind;
     $('power-notice').textContent='';
     $('powers').hidden=!g.duel || g.myIndex<0;
     $('encore').hidden=true;
@@ -402,7 +396,6 @@ export function showController(net,state,mic,colorOf) {
     $('power-notice').textContent='';
     clearArmed(state.game);
     clearEffect();
-    clearTimeout(crowdTimer);
   }
   return { start, tick, stop, crowd, onLine };
 }

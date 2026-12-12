@@ -3,7 +3,7 @@ import { net, MAX_PLAYERS } from './net.js?v=29';
 import * as yt from './youtube.js?v=23';
 import { findLyrics, findLyricVersions, parseLRC } from './lyrics.js?v=24';
 import { MiniStage } from './mini.js?v=30';
-import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=31';
+import { showController, venues, stock, loadWallet, purchase, reward } from './show.js?v=32';
 import { assignParts, chorusFlags, ALL } from './parts.js?v=26';
 import { mic } from './mic.js?v=26';
 import { Scorer } from './score.js?v=23';
@@ -159,6 +159,7 @@ function enterLobby() {
   $('btn-load').textContent = net.isHost ? 'Adicionar' : 'Sugerir';
   $('powers-on').disabled = $('venue').disabled = !net.isHost;
   refreshVenue();
+  refreshShop();
   $('mode-toggle').classList.toggle('locked', !net.isHost);
   $('btn-start').classList.toggle('hidden', !net.isHost);
   $('btn-end').classList.toggle('hidden', !net.isHost);
@@ -739,9 +740,14 @@ function songCard(id, title, status, cls) {
 
 const concert = showController(net,state,mic,colorOf);
 const wallet = loadWallet();
+function refreshShop() {
+  const el = $('shop-coins');
+  if (el) el.textContent = '· ' + wallet.coins + ' 🪙';
+}
 function saveWallet() {
   try { localStorage.setItem('ic-show', JSON.stringify(wallet)); }
   catch { toast('O navegador não conseguiu salvar suas moedas.'); }
+  refreshShop();
 }
 function refreshVenue() {
   for (const option of $('venue').options) {
@@ -1225,13 +1231,12 @@ function avatarTick(g, active, lt, m, now) {
 }
 function avatarReact(g, kind) {
   if (!kind || g.myIndex < 0) return;
-  audience(g.players[g.myIndex].name,kind);
+  audience(kind);
   if (g.av) { const f = g.av.figOf.get(g.myIndex); if (f !== undefined) g.av.stage.react(f, kind); }
   net.broadcast({ type: 'voz', round: g.round, l: 0, b: 0, k: kind });
 }
-function audience(name,kind) {
-  const cheers = { perfect:'📣 AAAAA! Bis!', good:'👏👏👏', miss:'🍅 Lá vem tomate!' };
-  if (Object.hasOwn(cheers,kind)) concert.crowd(cheers[kind]+' • '+name,kind);
+function audience(kind) {
+  if (kind === 'perfect' || kind === 'good' || kind === 'miss') concert.crowd(kind);
 }
 net.on('voz', (msg) => {
   const g = state.game;
@@ -1239,7 +1244,7 @@ net.on('voz', (msg) => {
   const pi = g.players.findIndex((p) => p.id === msg.from);
   if (pi < 0) return;
   const n = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
-  if (msg.k) audience(g.players[pi].name,msg.k);
+  if (msg.k) audience(msg.k);
   if (!g.av) return;
   if (msg.k) { const f = g.av.figOf.get(pi); if (f !== undefined) g.av.stage.react(f, String(msg.k)); return; }
   g.av.remote[pi] = { l: n(msg.l, 0, 10), b: n(msg.b, -10, 10), at: performance.now() };
@@ -1249,7 +1254,9 @@ net.on('voz', (msg) => {
 let avPrev = null, avPrevRaf = 0, avTab = 'cabelo';
 function avTagText() { $('av-tag').textContent = avatarsEnabled() ? '' : '(desligadas durante a música)'; }
 avTagText();
-$('btn-avatar').onclick = openAvatarModal;
+$('btn-avatar').onclick = () => openAvatarModal();
+$('btn-shop').onclick = () => openAvatarModal('show');
+refreshShop();
 $('av-close').onclick = closeAvatarModal;
 $('av-done').onclick = closeAvatarModal;
 $('av-modal').addEventListener('click', (e) => { if (e.target === $('av-modal')) closeAvatarModal(); });
@@ -1320,7 +1327,8 @@ function renderAvPanel() {
   };
   $('av-panel').innerHTML = T[avTab]();
 }
-async function openAvatarModal() {
+async function openAvatarModal(tab) {
+  if (typeof tab === 'string') avTab = tab;
   $('av-modal').classList.remove('hidden');
   trapFocus($('av-modal'), $('av-close'));
   $('av-on').checked = avatarsEnabled();

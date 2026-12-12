@@ -6,7 +6,7 @@
   <title>Irmãs Cantoras</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
   <link rel="stylesheet" href="css/glass.css?v=25">
-  <link rel="stylesheet" href="css/show.css?v=31">
+  <link rel="stylesheet" href="css/show.css?v=32">
   <script src="js/peerjs.min.js?v=1.5.4"></script>
   <script>
     // (navegador com cookies/armazenamento bloqueado: localStorage dá erro, então tudo vai dentro de try)
@@ -20,7 +20,7 @@
         document.documentElement.classList.add('lite');
     } catch (e) { /* ok */ }
   </script>
-  <script type="module" src="js/app.js?v=31"></script>
+  <script type="module" src="js/app.js?v=32"></script></script>
   <script type="module" src="js/theme.js?v=23"></script>
 </head>
 <body>
@@ -179,7 +179,10 @@
           <p id="mode-hint" class="hint"></p>
           <div class="show-heading">
             <span class="label">Show</span>
-            <button type="button" class="guide-link" data-guide aria-haspopup="dialog">Guia de poderes <span aria-hidden="true">›</span></button>
+            <div class="show-links">
+              <button type="button" id="btn-shop" class="shop-link" aria-haspopup="dialog">🛍️ Loja <span id="shop-coins" class="shop-coins"></span></button>
+              <button type="button" class="guide-link" data-guide aria-haspopup="dialog">Guia de poderes <span aria-hidden="true">›</span></button>
+            </div>
           </div>
           <div class="show-settings">
             <label class="show-row">
@@ -235,7 +238,6 @@
       <div id="show-controls">
         <div id="minis"></div>
         <div id="power-notice" role="status"></div>
-        <div id="crowd" role="status"></div>
         <div id="powers" hidden>
           <div class="power-bar">
             <div id="combo-hud" class="combo-hud" role="status" title="3 linhas boas seguidas (Bom, Ótimo ou Perfeito) disparam um ataque automático.">
